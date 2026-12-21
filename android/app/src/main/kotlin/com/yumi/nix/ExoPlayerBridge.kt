@@ -1,4 +1,4 @@
-package com.guoapp
+package com.yumi.nix
 
 import android.app.ActivityManager
 import android.content.Context

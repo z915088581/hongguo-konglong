@@ -7,6 +7,8 @@ import '../../merge_queue.dart';
 import '../../download_overview.dart';
 import '../../local_store.dart';
 import '../../models.dart';
+import '../../cloud/cloud_accounts.dart';
+import '../account/account_page.dart';
 import '../app_scope.dart';
 import '../detail/detail_page.dart';
 import '../downloads/downloads_page.dart';
@@ -65,8 +67,11 @@ class MinePage extends StatelessWidget {
     ),
   );
 
-  Widget _userCard(BuildContext context) =>
-      _UserCard(store: store, onTap: () => openUsers(context, store));
+  Widget _userCard(BuildContext context) => _UserCard(
+        store: store,
+        onTap: () =>
+            openPage<void>(context, (_) => AccountPage(store: store)),
+      );
 
   void _openSettings(BuildContext context) =>
       openPage<void>(context, (_) => SettingsPage(store: store));
@@ -359,11 +364,16 @@ class MinePage extends StatelessWidget {
                         icon: Icons.person_rounded,
                         primary: true,
                         focusNode: recent.isEmpty ? entryFocus : null,
-                        title: store.profile.name,
-                        subtitle: tr('{0} · 切换用户', [
-                          store.profile.admin ? tr('管理员') : tr('普通用户'),
-                        ]),
-                        onTap: () => openUsers(context, store),
+                        title: (CloudAccounts.instance.session?.signedIn ?? false)
+                            ? (CloudAccounts.instance.session!.nick ?? '云账号')
+                            : tr('登录云账号'),
+                        subtitle: (CloudAccounts.instance.session?.signedIn ?? false)
+                            ? 'ID ${CloudAccounts.instance.session!.userId ?? ''}'
+                            : tr('收藏、历史、在追跨设备同步'),
+                        onTap: () => openPage<void>(
+                          context,
+                          (_) => AccountPage(store: store),
+                        ),
                       ),
                     ),
                     Expanded(
@@ -445,7 +455,12 @@ class _UserCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final profile = store.profile;
+    final session = CloudAccounts.instance.session;
+    final signedIn = session?.signedIn ?? false;
+    final title = signedIn ? (session!.nick ?? '云账号') : '登录云账号';
+    final subtitle = signedIn
+        ? 'ID ${session!.userId ?? ''}'
+        : '收藏、历史、在追跨设备同步';
     return FocusRing(
       radius: 26,
       child: Container(
@@ -514,7 +529,7 @@ class _UserCard extends StatelessWidget {
                           spacing: 6,
                           children: [
                             Text(
-                              profile.name,
+                              title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
@@ -528,15 +543,13 @@ class _UserCard extends StatelessWidget {
                               spacing: 6,
                               children: [
                                 DinoBadge(
-                                  label: profile.admin
-                                      ? tr('管理员')
-                                      : tr('普通用户'),
+                                  label: signedIn ? tr('已登录') : tr('未登录'),
                                   color: colors.primaryContainer,
                                   foreground: colors.onPrimaryContainer,
                                 ),
                                 Flexible(
                                   child: Text(
-                                    tr('轻点切换用户'),
+                                    subtitle,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(

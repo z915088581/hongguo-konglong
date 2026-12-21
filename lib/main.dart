@@ -11,6 +11,7 @@ import 'package:window_manager/window_manager.dart';
 
 import 'app_device.dart';
 import 'boss_key.dart';
+import 'cloud/cloud_accounts.dart';
 import 'core_bridge.dart';
 import 'diary_service.dart';
 import 'local_files.dart';
@@ -136,6 +137,7 @@ class _AppBootstrapState extends State<AppBootstrap>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    CloudAccounts.instance.dispose();
     store?.dispose();
     super.dispose();
   }
@@ -150,6 +152,10 @@ class _AppBootstrapState extends State<AppBootstrap>
       if (Platform.isAndroid || Platform.isIOS) {
         unawaited(repository.resetNetwork().catchError((Object _) {}));
       }
+      CloudAccounts.instance.sync?.onResumed();
+    }
+    if (state == AppLifecycleState.paused) {
+      CloudAccounts.instance.sync?.onPaused();
     }
     if (!Platform.isIOS) return;
     if (state == AppLifecycleState.paused ||
@@ -195,6 +201,7 @@ class _AppBootstrapState extends State<AppBootstrap>
         ),
       ).wait;
       local.sourcesChanged();
+      CloudAccounts.instance.init(preferences, local);
       if (!mounted) return;
       setState(() {
         store = local;

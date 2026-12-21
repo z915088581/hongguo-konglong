@@ -1,4 +1,4 @@
-package com.guoapp
+package com.yumi.nix
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -22,7 +22,7 @@ import android.os.PowerManager
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 
-private const val MEDIA_CONTROL_ACTION = "com.guoapp.MEDIA_CONTROL"
+private const val MEDIA_CONTROL_ACTION = "com.yumi.nix.MEDIA_CONTROL"
 private const val ARTWORK_EXTENT = 512
 
 class MediaControls(context: Context, messenger: BinaryMessenger) {

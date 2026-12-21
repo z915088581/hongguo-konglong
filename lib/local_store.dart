@@ -149,6 +149,8 @@ class LocalStore extends ChangeNotifier {
   Map<String, Drama> _favorites = {};
   Map<String, FollowState> _followStates = {};
   Map<String, FollowCheck> _followChecks = {};
+  Map<String, Drama> _reserved = {};
+  Map<String, int> _liked = {};
   SyncMeta _syncMeta = const SyncMeta();
   final List<void Function(SyncChange change)> _syncListeners = [];
   Map<String, Object?> _settings = {};
@@ -377,6 +379,8 @@ class LocalStore extends ChangeNotifier {
     _favorites.clear();
     _followStates.clear();
     _followChecks = {};
+    _reserved = {};
+    _liked = {};
     _syncMeta = const SyncMeta();
     _userSettings = {};
     _incognitoSource = null;
@@ -390,6 +394,7 @@ class LocalStore extends ChangeNotifier {
       _readFavorites(id),
       _readFile(_userFile(id, 'followChecks')),
       _readFile(_userFile(id, 'syncMeta')),
+      _readFile(_userFile(id, 'reserved')),
     ]);
     final userSettings = loaded[0] as Map<String, Object?>;
     final rawHistory = loaded[1];
@@ -436,6 +441,23 @@ class LocalStore extends ChangeNotifier {
     } catch (_) {
       _syncMeta = const SyncMeta();
     }
+    final rawReserved = loaded[5];
+    if (rawReserved is Map) {
+      for (final row in _rows(rawReserved['reserved'])) {
+        try {
+          final drama = Drama.fromJson(row);
+          _reserved[drama.id] = drama;
+        } catch (_) {}
+      }
+      final rawLiked = rawReserved['liked'];
+      if (rawLiked is Map) {
+        for (final entry in rawLiked.entries) {
+          if (entry.key is String && entry.value is int) {
+            _liked[entry.key as String] = entry.value as int;
+          }
+        }
+      }
+    }
     _invalidateCaches();
   }
 
@@ -467,6 +489,8 @@ class LocalStore extends ChangeNotifier {
     _favorites.clear();
     _followStates.clear();
     _followChecks = {};
+    _reserved = {};
+    _liked = {};
     _syncMeta = const SyncMeta();
     _userSettings = {};
     _incognitoSource = null;
@@ -1156,6 +1180,82 @@ class LocalStore extends ChangeNotifier {
     _libraryRevision++;
   }
 
+  Future<void> _saveReserved(
+    Map<String, Drama> reserved,
+    Map<String, int> liked,
+  ) async {
+    await _write(_userFile(_current, 'reserved'), {
+      'reserved': [for (final drama in reserved.values) drama.toJson()],
+      'liked': liked,
+    });
+    _reserved = reserved;
+    _liked = liked;
+    _libraryRevision++;
+  }
+
+  List<Drama> get reserved => _reserved.values.toList();
+  Map<String, int> get liked => Map.unmodifiable(_liked);
+  bool isReserved(String id) => _reserved.containsKey(id);
+  bool isLiked(String id) => _liked.containsKey(id);
+
+  Future<void> toggleReserve(Drama drama) {
+    final epoch = _epoch;
+    return _queue(() async {
+      if (!allowsSource(drama.source) || epoch != _epoch) return;
+      final entries = Map.of(_reserved);
+      final nowMs = DateTime.now().millisecondsSinceEpoch;
+      final resUpdated = Map.of(_syncMeta.reservedUpdatedAt);
+      final resDeleted = Map.of(_syncMeta.reservedDeletedAt);
+      if (entries.containsKey(drama.id)) {
+        entries.remove(drama.id);
+        resUpdated.remove(drama.id);
+        resDeleted[drama.id] = nowMs;
+      } else {
+        entries[drama.id] = drama;
+        resUpdated[drama.id] = nowMs;
+        resDeleted.remove(drama.id);
+      }
+      await _saveReserved(entries, Map.of(_liked));
+      await _saveSyncMeta(
+        _syncMeta.copyWith(
+          reservedUpdatedAt: resUpdated,
+          reservedDeletedAt: resDeleted,
+        ),
+      );
+      _notify();
+      _notifySync();
+    });
+  }
+
+  Future<void> toggleLike(String id) {
+    final epoch = _epoch;
+    return _queue(() async {
+      if (epoch != _epoch) return;
+      final likes = Map.of(_liked);
+      final likeUpdated = Map.of(_syncMeta.likedUpdatedAt);
+      final likeDeleted = Map.of(_syncMeta.likedDeletedAt);
+      final nowMs = DateTime.now().millisecondsSinceEpoch;
+      if (likes.containsKey(id)) {
+        likes.remove(id);
+        likeUpdated.remove(id);
+        likeDeleted[id] = nowMs;
+      } else {
+        likes[id] = nowMs;
+        likeUpdated[id] = nowMs;
+        likeDeleted.remove(id);
+      }
+      await _saveReserved(_reserved, likes);
+      await _saveSyncMeta(
+        _syncMeta.copyWith(
+          likedUpdatedAt: likeUpdated,
+          likedDeletedAt: likeDeleted,
+        ),
+      );
+      _notify();
+      _notifySync();
+    });
+  }
+
   Future<void> _saveHistory(
     Iterable<WatchEntry> entries, {
     bool flush = true,
@@ -1611,6 +1711,8 @@ class LocalStore extends ChangeNotifier {
       history: history,
       favorites: _favorites.values.toList(),
       followStates: Map<String, FollowState>.of(_followStates),
+      reserved: _reserved.values.toList(),
+      liked: Map.of(_liked),
       recentSearches: recentSearches,
       meta: _syncMeta,
       updatedAt: DateTime.now(),
@@ -1635,6 +1737,10 @@ class LocalStore extends ChangeNotifier {
       };
       final history = snapshot.history.toList()
         ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+      final reserved = {
+        for (final drama in snapshot.reserved) drama.id: drama,
+      };
+      final liked = Map<String, int>.of(snapshot.liked);
       final searches = snapshot.recentSearches
           .take(webDavMaxRecentSearches)
           .toList();
@@ -1656,6 +1762,10 @@ class LocalStore extends ChangeNotifier {
       await _write(_userFile(_current, 'history'), [
         for (final entry in history.take(webDavMaxHistory)) entry.toJson(),
       ]);
+      await _write(_userFile(_current, 'reserved'), {
+        'reserved': [for (final drama in reserved.values) drama.toJson()],
+        'liked': liked,
+      });
       await _write(_userFile(_current, 'settings'), nextUserSettings);
       await _write(_userFile(_current, 'syncMeta'), prunedMeta.toJson());
       _followStates
@@ -1664,6 +1774,10 @@ class LocalStore extends ChangeNotifier {
       _favorites
         ..clear()
         ..addAll(favorites);
+      _reserved
+        ..clear()
+        ..addAll(reserved);
+      _liked = liked;
       _history
         ..clear()
         ..addEntries(

@@ -185,6 +185,10 @@ class SyncMeta {
     this.searchUpdatedAt = const {},
     this.searchDeletedAt = const {},
     this.searchClearedAt = 0,
+    this.reservedUpdatedAt = const {},
+    this.reservedDeletedAt = const {},
+    this.likedUpdatedAt = const {},
+    this.likedDeletedAt = const {},
   });
 
   final Map<String, int> favoriteUpdatedAt;
@@ -194,6 +198,10 @@ class SyncMeta {
   final Map<String, int> searchUpdatedAt;
   final Map<String, int> searchDeletedAt;
   final int searchClearedAt;
+  final Map<String, int> reservedUpdatedAt;
+  final Map<String, int> reservedDeletedAt;
+  final Map<String, int> likedUpdatedAt;
+  final Map<String, int> likedDeletedAt;
 
   bool get isEmpty =>
       favoriteUpdatedAt.isEmpty &&
@@ -202,7 +210,11 @@ class SyncMeta {
       historyClearedAt == 0 &&
       searchUpdatedAt.isEmpty &&
       searchDeletedAt.isEmpty &&
-      searchClearedAt == 0;
+      searchClearedAt == 0 &&
+      reservedUpdatedAt.isEmpty &&
+      reservedDeletedAt.isEmpty &&
+      likedUpdatedAt.isEmpty &&
+      likedDeletedAt.isEmpty;
 
   SyncMeta copyWith({
     Map<String, int>? favoriteUpdatedAt,
@@ -212,6 +224,10 @@ class SyncMeta {
     Map<String, int>? searchUpdatedAt,
     Map<String, int>? searchDeletedAt,
     int? searchClearedAt,
+    Map<String, int>? reservedUpdatedAt,
+    Map<String, int>? reservedDeletedAt,
+    Map<String, int>? likedUpdatedAt,
+    Map<String, int>? likedDeletedAt,
   }) => SyncMeta(
     favoriteUpdatedAt: favoriteUpdatedAt ?? this.favoriteUpdatedAt,
     favoriteDeletedAt: favoriteDeletedAt ?? this.favoriteDeletedAt,
@@ -220,6 +236,10 @@ class SyncMeta {
     searchUpdatedAt: searchUpdatedAt ?? this.searchUpdatedAt,
     searchDeletedAt: searchDeletedAt ?? this.searchDeletedAt,
     searchClearedAt: searchClearedAt ?? this.searchClearedAt,
+    reservedUpdatedAt: reservedUpdatedAt ?? this.reservedUpdatedAt,
+    reservedDeletedAt: reservedDeletedAt ?? this.reservedDeletedAt,
+    likedUpdatedAt: likedUpdatedAt ?? this.likedUpdatedAt,
+    likedDeletedAt: likedDeletedAt ?? this.likedDeletedAt,
   );
 
   SyncMeta prune({
@@ -255,6 +275,10 @@ class SyncMeta {
         max(cutoff, searchClearedAt),
       ),
       searchClearedAt: max(0, searchClearedAt),
+      reservedUpdatedAt: Map<String, int>.of(reservedUpdatedAt),
+      reservedDeletedAt: _trimTombstones(reservedDeletedAt, cutoff),
+      likedUpdatedAt: Map<String, int>.of(likedUpdatedAt),
+      likedDeletedAt: _trimTombstones(likedDeletedAt, cutoff),
     );
   }
 
@@ -279,6 +303,10 @@ class SyncMeta {
     'searchUpdatedAt': _sortedIntMap(searchUpdatedAt),
     'searchDeletedAt': _sortedIntMap(searchDeletedAt),
     'searchClearedAt': searchClearedAt,
+    'reservedUpdatedAt': _sortedIntMap(reservedUpdatedAt),
+    'reservedDeletedAt': _sortedIntMap(reservedDeletedAt),
+    'likedUpdatedAt': _sortedIntMap(likedUpdatedAt),
+    'likedDeletedAt': _sortedIntMap(likedDeletedAt),
   };
 
   factory SyncMeta.fromJson(Object? raw) {
@@ -292,6 +320,10 @@ class SyncMeta {
       searchUpdatedAt: _parseIntMap(raw['searchUpdatedAt'], 1000),
       searchDeletedAt: _parseIntMap(raw['searchDeletedAt'], 10000),
       searchClearedAt: _parseTimestamp(raw['searchClearedAt']),
+      reservedUpdatedAt: _parseIntMap(raw['reservedUpdatedAt'], 10000),
+      reservedDeletedAt: _parseIntMap(raw['reservedDeletedAt'], 10000),
+      likedUpdatedAt: _parseIntMap(raw['likedUpdatedAt'], 10000),
+      likedDeletedAt: _parseIntMap(raw['likedDeletedAt'], 10000),
     );
   }
 }
@@ -331,6 +363,8 @@ class SyncSnapshot {
     required this.history,
     required this.favorites,
     required this.followStates,
+    this.reserved = const [],
+    this.liked = const {},
     this.recentSearches = const [],
     this.meta = const SyncMeta(),
     this.updatedAt,
@@ -339,6 +373,8 @@ class SyncSnapshot {
   final List<WatchEntry> history;
   final List<Drama> favorites;
   final Map<String, FollowState> followStates;
+  final List<Drama> reserved;
+  final Map<String, int> liked;
   final List<String> recentSearches;
   final SyncMeta meta;
   final DateTime? updatedAt;
@@ -367,6 +403,8 @@ class SyncSnapshot {
       'followStates': {
         for (final key in sortedStateKeys) key: followStates[key]!.toJson(),
       },
+      'reserved': [for (final drama in reserved) drama.toJson()],
+      'liked': liked,
       'recentSearches': recentSearches,
       'meta': meta.toJson(),
     });
@@ -417,6 +455,29 @@ class SyncSnapshot {
         );
       }
     }
+    final reserved = <Drama>[];
+    final rawReserved = data['reserved'];
+    if (rawReserved != null) {
+      if (rawReserved is! List || rawReserved.length > webDavMaxFavorites) {
+        throw FormatException(tr('云端预约记录无效'));
+      }
+      for (final row in rawReserved) {
+        reserved.add(Drama.fromJson(Map<String, dynamic>.from(row as Map)));
+      }
+    }
+    final liked = <String, int>{};
+    final rawLiked = data['liked'];
+    if (rawLiked != null) {
+      if (rawLiked is! Map || rawLiked.length > webDavMaxFavorites) {
+        throw FormatException(tr('云端点赞记录无效'));
+      }
+      for (final entry in rawLiked.entries) {
+        if (entry.key is! String || entry.value is! int) {
+          throw FormatException(tr('云端点赞记录无效'));
+        }
+        liked[entry.key as String] = entry.value as int;
+      }
+    }
     final rawSearches = data['recentSearches'];
     final recentSearches = <String>[];
     if (rawSearches != null) {
@@ -441,6 +502,8 @@ class SyncSnapshot {
       history: history,
       favorites: favorites,
       followStates: followStates,
+      reserved: reserved,
+      liked: liked,
       recentSearches: recentSearches,
       meta: meta,
       updatedAt: updatedAt,
@@ -580,6 +643,64 @@ SyncMergeResult mergeSyncSnapshots(
     mergedStates[drama.id] = state;
   }
 
+  // 预约（更新提醒）：剧集并集，按添加时间戳保留较新，墓碑过滤。
+  final localResMap = {for (final d in local.reserved) d.id: d};
+  final localResAt = local.meta.reservedUpdatedAt;
+  final remoteResMap = {for (final d in remote.reserved) d.id: d};
+  final remoteResAt = remote.meta.reservedUpdatedAt;
+  final mergedResDeleted = _maxMap(
+    local.meta.reservedDeletedAt,
+    remote.meta.reservedDeletedAt,
+  );
+  final resIds = {...localResMap.keys, ...remoteResMap.keys, ...mergedResDeleted.keys};
+  final mergedResEntries = <({Drama drama, int addedAt})>[];
+  final mergedResUpdated = <String, int>{};
+  for (final id in resIds) {
+    final l = localResMap[id];
+    final r = remoteResMap[id];
+    final lAt = localResAt[id] ?? 0;
+    final rAt = remoteResAt[id] ?? 0;
+    final addAt = max(lAt, rAt);
+    final delAt = mergedResDeleted[id] ?? 0;
+    if ((l != null || r != null) && addAt > delAt) {
+      final Drama drama;
+      if (l != null && r != null) {
+        drama = rAt >= lAt ? l.merge(r) : r.merge(l);
+      } else {
+        drama = (l ?? r)!;
+      }
+      mergedResEntries.add((drama: drama, addedAt: addAt));
+      mergedResUpdated[id] = addAt;
+      mergedResDeleted.remove(id);
+    }
+  }
+  mergedResEntries.sort((a, b) {
+    final cmp = a.addedAt.compareTo(b.addedAt);
+    return cmp != 0 ? cmp : a.drama.id.compareTo(b.drama.id);
+  });
+  if (mergedResEntries.length > webDavMaxFavorites) {
+    mergedResEntries.removeRange(0, mergedResEntries.length - webDavMaxFavorites);
+  }
+  final mergedReserved = [for (final item in mergedResEntries) item.drama];
+
+  // 点赞：ID → 时间戳并集取大，墓碑过滤。
+  final mergedLikeDeleted = _maxMap(
+    local.meta.likedDeletedAt,
+    remote.meta.likedDeletedAt,
+  );
+  final likedIds = {...local.liked.keys, ...remote.liked.keys, ...mergedLikeDeleted.keys};
+  final mergedLiked = <String, int>{};
+  final mergedLikeUpdated = <String, int>{};
+  for (final id in likedIds) {
+    final at = max(local.liked[id] ?? 0, remote.liked[id] ?? 0);
+    final delAt = mergedLikeDeleted[id] ?? 0;
+    if (at > delAt) {
+      mergedLiked[id] = at;
+      mergedLikeUpdated[id] = at;
+      mergedLikeDeleted.remove(id);
+    }
+  }
+
   final searchClearedAt = max(
     local.meta.searchClearedAt,
     remote.meta.searchClearedAt,
@@ -672,6 +793,10 @@ SyncMergeResult mergeSyncSnapshots(
     searchUpdatedAt: mergedSearchUpdated,
     searchDeletedAt: searchDeletedAt,
     searchClearedAt: searchClearedAt,
+    reservedUpdatedAt: mergedResUpdated,
+    reservedDeletedAt: mergedResDeleted,
+    likedUpdatedAt: mergedLikeUpdated,
+    likedDeletedAt: mergedLikeDeleted,
   ).prune(
     now: timestamp,
     activeFavoriteIds: mergedFavoriteIds,
@@ -682,6 +807,8 @@ SyncMergeResult mergeSyncSnapshots(
     history: mergedHistoryList,
     favorites: mergedFavorites,
     followStates: mergedStates,
+    reserved: mergedReserved,
+    liked: mergedLiked,
     recentSearches: mergedRecentSearches,
     meta: mergedMeta,
     updatedAt: timestamp,
@@ -810,12 +937,18 @@ String _canonicalPayload(SyncSnapshot snapshot) {
     for (final key in snapshot.followStates.keys)
       if (favoriteIds.contains(key)) key,
   ]..sort();
+  final reservedIds = [for (final d in snapshot.reserved) d.id]..sort();
   return jsonEncode({
     'history': [for (final entry in history) entry.toJson()],
     'favorites': [for (final drama in snapshot.favorites) drama.toJson()],
     'followStates': {
       for (final key in stateKeys) key: snapshot.followStates[key]!.toJson(),
     },
+    'reserved': [
+      for (final id in reservedIds)
+        snapshot.reserved.firstWhere((d) => d.id == id).toJson(),
+    ],
+    'liked': {for (final e in snapshot.liked.entries) e.key: e.value},
     'recentSearches': snapshot.recentSearches,
     'meta': snapshot.meta.toJson(),
   });

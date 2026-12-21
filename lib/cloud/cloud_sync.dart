@@ -1,0 +1,220 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+
+import 'account_session.dart';
+import '../diary_service.dart';
+import '../local_store.dart';
+import '../webdav_sync_data.dart';
+
+/// 云账号同步：登录态下把本机历史 / 在追 / 收藏 / 预约 / 点赞与云端快照
+/// 双向合并；本机变更防抖回写，前台恢复时拉取一次最新云端。
+class CloudSyncController extends ChangeNotifier {
+  CloudSyncController(
+    this.store,
+    this.session, {
+    this.startDelay = const Duration(seconds: 2),
+    this.debounceDelay = const Duration(seconds: 8),
+    this.progressDelay = const Duration(minutes: 5),
+    this.resumeCooldown = const Duration(seconds: 60),
+  }) {
+    store.addListener(_onStoreChanged);
+    store.addSyncListener(_onSyncDataChanged);
+    if (_canAutoSync) _schedule(startDelay);
+  }
+
+  final LocalStore store;
+  final CloudAccountSession session;
+  final Duration startDelay;
+  final Duration debounceDelay;
+  final Duration progressDelay;
+  final Duration resumeCooldown;
+
+  bool _syncing = false;
+  bool _dirty = false;
+  bool _disposed = false;
+  int _knownEpoch = 0;
+  Timer? _timer;
+  Timer? _progressTimer;
+  bool _flushPending = false;
+  Future<void>? _active;
+  DateTime? _lastSyncAt;
+  String? _lastError;
+
+  bool get syncing => _syncing;
+  bool get dirty => _dirty;
+  DateTime? get lastSyncAt => _lastSyncAt;
+  String? get lastError => _lastError;
+
+  bool get _canAutoSync =>
+      !_disposed && session.signedIn && !store.locked;
+
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
+  void _onStoreChanged() {
+    if (_disposed) return;
+    if (store.profileEpoch == _knownEpoch) return;
+    _knownEpoch = store.profileEpoch;
+    _dirty = false;
+    _cancelTimers();
+    if (_canAutoSync) _schedule(startDelay);
+    _notify();
+  }
+
+  void _onSyncDataChanged(SyncChange change) {
+    if (_disposed) return;
+    _dirty = true;
+    if (!_canAutoSync) return;
+    if (change == SyncChange.edit) {
+      _schedule(debounceDelay);
+    } else if (change == SyncChange.progress) {
+      _progressTimer ??= Timer(progressDelay, () {
+        _progressTimer = null;
+        if (_dirty && _canAutoSync) unawaited(_autoSync());
+      });
+    }
+  }
+
+  void _cancelTimers() {
+    _timer?.cancel();
+    _timer = null;
+    _progressTimer?.cancel();
+    _progressTimer = null;
+    _flushPending = false;
+  }
+
+  void _schedule(Duration delay) {
+    _timer?.cancel();
+    _timer = Timer(delay, () {
+      _timer = null;
+      if (_canAutoSync) unawaited(_autoSync());
+    });
+  }
+
+  void onResumed() {
+    if (!_canAutoSync || _progressTimer != null) return;
+    final last = _lastSyncAt;
+    if (_dirty ||
+        last == null ||
+        DateTime.now().difference(last) >= resumeCooldown) {
+      unawaited(_autoSync());
+    }
+  }
+
+  Future<void> onPaused() async {
+    if (!_canAutoSync) return;
+    final epoch = store.profileEpoch;
+    await Future.microtask(store.waitForPendingWrites);
+    if (!_canAutoSync || !_dirty || epoch != store.profileEpoch) return;
+    _cancelTimers();
+    await _autoSync();
+  }
+
+  Future<void> syncNow() => _runExclusive(_sync);
+
+  Future<void> _autoSync() async {
+    if (!_canAutoSync) return;
+    if (_syncing) {
+      _flushPending = true;
+      return;
+    }
+    try {
+      await _runExclusive(_sync);
+    } catch (_) {}
+  }
+
+  Future<T> _runExclusive<T>(Future<T> Function() action) async {
+    while (_active != null) {
+      await _active;
+      if (_disposed) throw StateError('云同步已关闭');
+    }
+    final completer = Completer<void>();
+    _active = completer.future;
+    _syncing = true;
+    _notify();
+    try {
+      final result = await action();
+      _lastError = null;
+      return result;
+    } catch (failure) {
+      _lastError = '$failure';
+      DiaryService.add('[云同步] 同步失败：$failure');
+      rethrow;
+    } finally {
+      _syncing = false;
+      _active = null;
+      completer.complete();
+      _notify();
+      final flush = _flushPending;
+      _flushPending = false;
+      if (_canAutoSync && _lastError == null) {
+        if (flush) {
+          unawaited(_autoSync());
+        } else if (_dirty && _timer == null && _progressTimer == null) {
+          _schedule(debounceDelay);
+        }
+      }
+    }
+  }
+
+  Future<void> _sync() async {
+    if (!session.signedIn) return;
+    if (store.locked) return;
+    final epoch = store.profileEpoch;
+
+    final local = await store.exportSyncSnapshot();
+    if (epoch != store.profileEpoch) return;
+
+    AccountResult? remoteRes;
+    try {
+      remoteRes = await session.pull(session.userId!, session.password ?? '');
+    } catch (error) {
+      DiaryService.add('[云同步] 拉取云端失败：$error');
+      rethrow;
+    }
+    if (!remoteRes.isOk || remoteRes.snapshot == null) {
+      throw StateError(remoteRes.message.isEmpty ? '拉取云端快照失败' : remoteRes.message);
+    }
+    if (epoch != store.profileEpoch) return;
+
+    final remote = SyncSnapshot.decode(jsonEncode(remoteRes.snapshot));
+    final merged = mergeSyncSnapshots(local, remote);
+
+    var uploaded = false;
+    if (merged.localChanged) {
+      final payload = jsonDecode(merged.merged.encode()) as Map<String, dynamic>;
+      payload['id'] = session.userId;
+      payload['nick'] = session.nick ?? '';
+      await session.saveSnapshot(payload);
+      uploaded = true;
+    }
+
+    var downloaded = false;
+    if (merged.remoteChanged) {
+      downloaded = await store.applySyncSnapshot(
+        merged.merged,
+        epoch: epoch,
+        stillCurrent: () => epoch == store.profileEpoch,
+      );
+    }
+
+    _dirty = false;
+    _cancelTimers();
+    _lastSyncAt = DateTime.now();
+    DiaryService.add(
+      '[云同步] 完成（拉取：$downloaded，上传：$uploaded）',
+    );
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _cancelTimers();
+    store.removeListener(_onStoreChanged);
+    store.removeSyncListener(_onSyncDataChanged);
+    super.dispose();
+  }
+}

@@ -1,4 +1,4 @@
-package com.guoapp
+package com.yumi.nix
 
 import android.content.Context
 import android.view.Surface

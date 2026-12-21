@@ -3,6 +3,7 @@ const englishTexts = <String, String>{
   'ExoPlayer 初始化失败: {0}': 'ExoPlayer failed to initialize: {0}',
   '播放出错': 'Playback error',
   '小恐龙短剧': 'Dino Drama',
+  'YUMI短剧': 'YUMI Drama',
   '无法创建文件': 'Unable to create file',
   '无法申请存储权限': 'Unable to request storage permission',
   '导出失败': 'Export failed',

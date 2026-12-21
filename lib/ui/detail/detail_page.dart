@@ -1085,6 +1085,16 @@ class _DetailPageState extends State<DetailPage> {
                     drama: details.drama,
                     height: m.follow,
                   ),
+                  LikePill(
+                    store: widget.store,
+                    drama: details.drama,
+                    height: m.follow,
+                  ),
+                  ReservePill(
+                    store: widget.store,
+                    drama: details.drama,
+                    height: m.follow,
+                  ),
                   if (widget.store.canManageOtherFollows)
                     FocusRing(
                       radius: m.follow / 2,

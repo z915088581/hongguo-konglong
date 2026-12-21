@@ -15,12 +15,12 @@ ENVIRONMENT_DEFINES = [
 
 
 class AppBuild:
-    slug = 'guoapp'
-    display_name = '小恐龙短剧'
+    slug = 'yumi-nix'
+    display_name = 'YUMI短剧'
 
     @property
     def bundle_identifier(self):
-        return os.environ.get('PACKAGE_NAME', '').strip() or 'com.guoapp.app'
+        return os.environ.get('PACKAGE_NAME', '').strip() or 'com.yumi.nix'
 
     @property
     def package_version_suffix(self):

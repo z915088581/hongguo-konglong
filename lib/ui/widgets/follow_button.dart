@@ -133,6 +133,144 @@ class FollowPill extends StatelessWidget {
   );
 }
 
+class LikePill extends StatelessWidget {
+  const LikePill({
+    super.key,
+    required this.store,
+    required this.drama,
+    this.height = 40,
+  });
+  final LocalStore store;
+  final Drama drama;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: store,
+        builder: (context, _) {
+          final liked = store.isLiked(drama.id);
+          final corner = height / 2;
+          return FocusRing(
+            radius: corner,
+            child: FilledButton.tonalIcon(
+              key: const ValueKey('like-toggle'),
+              onPressed: () => store.toggleLike(drama.id).catchError(
+                (Object failure) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('$failure')),
+                    );
+                  }
+                },
+              ),
+              style: FilledButton.styleFrom(
+                minimumSize: Size(0, height),
+                padding: EdgeInsets.fromLTRB(height / 4, 0, height * 0.35, 0),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(corner),
+                  side: BorderSide(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withValues(alpha: 0.35),
+                    width: 1.4,
+                  ),
+                ),
+                iconSize: height * 0.45,
+                textStyle: TextStyle(
+                  fontSize: height >= 44 ? 15 : 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              icon: ToggleIconSwitcher(
+                child: Icon(
+                  liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                  key: ValueKey(liked),
+                ),
+              ),
+              label: FadeSwitcher(
+                duration: Motion.short,
+                child: Text(
+                  liked ? tr('已点赞') : tr('点赞'),
+                  key: ValueKey(liked),
+                ),
+              ),
+            ),
+          );
+        },
+      );
+}
+
+class ReservePill extends StatelessWidget {
+  const ReservePill({
+    super.key,
+    required this.store,
+    required this.drama,
+    this.height = 40,
+  });
+  final LocalStore store;
+  final Drama drama;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: store,
+        builder: (context, _) {
+          final reserved = store.isReserved(drama.id);
+          final corner = height / 2;
+          return FocusRing(
+            radius: corner,
+            child: FilledButton.tonalIcon(
+              key: const ValueKey('reserve-toggle'),
+              onPressed: () => store.toggleReserve(drama).catchError(
+                (Object failure) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('$failure')),
+                    );
+                  }
+                },
+              ),
+              style: FilledButton.styleFrom(
+                minimumSize: Size(0, height),
+                padding: EdgeInsets.fromLTRB(height / 4, 0, height * 0.35, 0),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(corner),
+                  side: BorderSide(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withValues(alpha: 0.35),
+                    width: 1.4,
+                  ),
+                ),
+                iconSize: height * 0.45,
+                textStyle: TextStyle(
+                  fontSize: height >= 44 ? 15 : 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              icon: ToggleIconSwitcher(
+                child: Icon(
+                  reserved
+                      ? Icons.alarm_on_rounded
+                      : Icons.alarm_add_outlined,
+                  key: ValueKey(reserved),
+                ),
+              ),
+              label: FadeSwitcher(
+                duration: Motion.short,
+                child: Text(
+                  reserved ? tr('已预约') : tr('预约'),
+                  key: ValueKey(reserved),
+                ),
+              ),
+            ),
+          );
+        },
+      );
+}
+
 class FollowIcon extends StatelessWidget {
   const FollowIcon({
     super.key,
