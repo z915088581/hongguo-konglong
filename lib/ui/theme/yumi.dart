@@ -60,10 +60,11 @@ class YumiWordmark extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
+            fontFamily: 'serif',
             fontSize: size,
             fontWeight: FontWeight.w900,
-            height: 1.1,
-            letterSpacing: 0.4,
+            height: 1.15,
+            letterSpacing: 0.6,
             color: colors.onSurface,
           ),
         ),
@@ -281,54 +282,44 @@ class YumiMark extends StatelessWidget {
   );
 }
 
-/// 分区标题前的品牌小标：一台带播放键的小电视，与电视吉祥物图标呼应。
+/// 分区标题前的品牌小标：YUMI 黑胶唱片，柠檬绿圆标内嵌衬线 Y。
 class _MarkPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final unit = size.width;
+    final center = Offset(unit / 2, unit / 2);
     final fill = Paint()..style = PaintingStyle.fill;
-    final stroke = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = unit * 0.08
-      ..strokeJoin = StrokeJoin.round
-      ..strokeCap = StrokeCap.round
-      ..color = Yumi.ink;
 
-    // 天线：两根短线 + 黄色小圆点
-    canvas.drawLine(Offset(unit * 0.40, unit * 0.27), Offset(unit * 0.32, unit * 0.10), stroke);
-    canvas.drawLine(Offset(unit * 0.60, unit * 0.27), Offset(unit * 0.68, unit * 0.10), stroke);
-    fill.color = Yumi.yellow;
-    canvas.drawCircle(Offset(unit * 0.31, unit * 0.085), unit * 0.085, fill);
-    canvas.drawCircle(Offset(unit * 0.31, unit * 0.085), unit * 0.085, stroke);
-
-    // 电视机身
-    final body = RRect.fromRectAndRadius(
-      Rect.fromLTWH(unit * 0.09, unit * 0.21, unit * 0.82, unit * 0.70),
-      Radius.circular(unit * 0.23),
-    );
-    fill.color = Yumi.paper;
-    canvas.drawRRect(body, fill);
-    canvas.drawRRect(body, stroke);
-
-    // 薄荷色屏幕 + 播放三角
-    final screen = RRect.fromRectAndRadius(
-      Rect.fromLTWH(unit * 0.20, unit * 0.32, unit * 0.60, unit * 0.36),
-      Radius.circular(unit * 0.10),
-    );
-    fill.color = Yumi.mint;
-    canvas.drawRRect(screen, fill);
-
-    final play = Path()
-      ..moveTo(unit * 0.44, unit * 0.385)
-      ..lineTo(unit * 0.44, unit * 0.545)
-      ..lineTo(unit * 0.585, unit * 0.465)
-      ..close();
+    // 黑胶唱片本体
     fill.color = Yumi.ink;
-    canvas.drawPath(play, fill);
+    canvas.drawCircle(center, unit * 0.46, fill);
 
-    // 机身下方粉色按钮
-    fill.color = Yumi.pink;
-    canvas.drawCircle(Offset(unit * 0.5, unit * 0.775), unit * 0.08, fill);
+    // 唱纹
+    final groove = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = math.max(0.6, unit * 0.026)
+      ..color = Colors.white.withValues(alpha: 0.22);
+    canvas.drawCircle(center, unit * 0.385, groove);
+    canvas.drawCircle(center, unit * 0.335, groove);
+
+    // 柠檬绿中心标
+    fill.color = const Color(0xFFE6FF66);
+    canvas.drawCircle(center, unit * 0.235, fill);
+
+    // 衬线 Y
+    final tp = TextPainter(
+      text: const TextSpan(
+        text: 'Y',
+        style: TextStyle(
+          color: Color(0xFF121412),
+          fontFamily: 'serif',
+          fontWeight: FontWeight.w900,
+          height: 1.0,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    tp.paint(canvas, center - Offset(tp.width / 2, tp.height / 2));
   }
 
   @override
