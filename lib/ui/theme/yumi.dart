@@ -5,8 +5,8 @@ import 'package:flutter/material.dart';
 import '../../app_build.dart';
 import '../theme/app_theme.dart';
 
-class DinoLogo extends StatelessWidget {
-  const DinoLogo({super.key, this.size = 40, this.border = true});
+class YumiLogo extends StatelessWidget {
+  const YumiLogo({super.key, this.size = 40, this.border = true});
   final double size;
   final bool border;
 
@@ -20,13 +20,13 @@ class DinoLogo extends StatelessWidget {
         shape: BoxShape.circle,
         border: border
             ? Border.all(
-                color: dark ? Colors.white.withValues(alpha: 0.16) : Dino.ink,
+                color: dark ? Colors.white.withValues(alpha: 0.16) : Yumi.ink,
                 width: math.max(1.4, size / 26),
               )
             : null,
         boxShadow: [
           BoxShadow(
-            color: (dark ? Colors.black : Dino.ink).withValues(alpha: 0.14),
+            color: (dark ? Colors.black : Yumi.ink).withValues(alpha: 0.14),
             offset: Offset(0, math.max(1, size / 18)),
             blurRadius: 0,
           ),
@@ -43,8 +43,8 @@ class DinoLogo extends StatelessWidget {
   }
 }
 
-class DinoWordmark extends StatelessWidget {
-  const DinoWordmark({super.key, this.size = 22, this.tagline = true});
+class YumiWordmark extends StatelessWidget {
+  const YumiWordmark({super.key, this.size = 22, this.tagline = true});
   final double size;
   final bool tagline;
 
@@ -85,8 +85,8 @@ class DinoWordmark extends StatelessWidget {
   }
 }
 
-class DinoBrandLockup extends StatelessWidget {
-  const DinoBrandLockup({super.key, this.logoSize = 44, this.fontSize = 21});
+class YumiBrandLockup extends StatelessWidget {
+  const YumiBrandLockup({super.key, this.logoSize = 44, this.fontSize = 21});
   final double logoSize;
   final double fontSize;
 
@@ -94,22 +94,22 @@ class DinoBrandLockup extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      DinoLogo(size: logoSize),
+      YumiLogo(size: logoSize),
       const SizedBox(width: 12),
       Flexible(
-        child: DinoWordmark(size: fontSize, tagline: logoSize >= 40),
+        child: YumiWordmark(size: fontSize, tagline: logoSize >= 40),
       ),
     ],
   );
 }
 
-class DinoCard extends StatelessWidget {
-  const DinoCard({
+class YumiCard extends StatelessWidget {
+  const YumiCard({
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(18),
     this.color,
-    this.radius = Dino.radius,
+    this.radius = Yumi.radius,
     this.border,
     this.shadow = true,
     this.onTap,
@@ -138,7 +138,7 @@ class DinoCard extends StatelessWidget {
         boxShadow: shadow && !dark
             ? [
                 BoxShadow(
-                  color: Dino.ink.withValues(alpha: 0.07),
+                  color: Yumi.ink.withValues(alpha: 0.07),
                   offset: const Offset(0, 4),
                   blurRadius: 0,
                 ),
@@ -159,8 +159,8 @@ class DinoCard extends StatelessWidget {
   }
 }
 
-class DinoStickerButton extends StatelessWidget {
-  const DinoStickerButton({
+class YumiStickerButton extends StatelessWidget {
+  const YumiStickerButton({
     super.key,
     required this.icon,
     this.tooltip,
@@ -207,7 +207,7 @@ class DinoStickerButton extends StatelessWidget {
             ? null
             : [
                 BoxShadow(
-                  color: Dino.ink.withValues(alpha: 0.10),
+                  color: Yumi.ink.withValues(alpha: 0.10),
                   offset: const Offset(0, 3),
                   blurRadius: 0,
                 ),
@@ -218,8 +218,8 @@ class DinoStickerButton extends StatelessWidget {
   }
 }
 
-class DinoSectionHead extends StatelessWidget {
-  const DinoSectionHead({
+class YumiSectionHead extends StatelessWidget {
+  const YumiSectionHead({
     super.key,
     required this.title,
     this.subtitle,
@@ -235,7 +235,7 @@ class DinoSectionHead extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        const DinoSpikes(size: 24),
+        const YumiMark(size: 24),
         const SizedBox(width: 10),
         Expanded(
           child: Column(
@@ -269,50 +269,74 @@ class DinoSectionHead extends StatelessWidget {
   }
 }
 
-class DinoSpikes extends StatelessWidget {
-  const DinoSpikes({super.key, this.size = 24});
+class YumiMark extends StatelessWidget {
+  const YumiMark({super.key, this.size = 24});
   final double size;
 
   @override
   Widget build(BuildContext context) => SizedBox(
     width: size,
     height: size,
-    child: CustomPaint(painter: _SpikePainter()),
+    child: CustomPaint(painter: _MarkPainter()),
   );
 }
 
-class _SpikePainter extends CustomPainter {
+/// 分区标题前的品牌小标：一台带播放键的小电视，与电视吉祥物图标呼应。
+class _MarkPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()..style = PaintingStyle.fill;
+    final unit = size.width;
+    final fill = Paint()..style = PaintingStyle.fill;
     final stroke = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = size.width * 0.07
+      ..strokeWidth = unit * 0.08
       ..strokeJoin = StrokeJoin.round
-      ..color = Dino.ink;
-    final unit = size.width;
-    void spike(double dx, double dy, double w, double h, Color color) {
-      final path = Path()
-        ..moveTo(dx, dy + h)
-        ..quadraticBezierTo(dx + w * 0.1, dy + h * 0.15, dx + w * 0.5, dy)
-        ..quadraticBezierTo(dx + w * 0.9, dy + h * 0.15, dx + w, dy + h)
-        ..close();
-      paint.color = color;
-      canvas.drawPath(path, paint);
-      canvas.drawPath(path, stroke);
-    }
+      ..strokeCap = StrokeCap.round
+      ..color = Yumi.ink;
 
-    spike(unit * 0.02, unit * 0.46, unit * 0.44, unit * 0.5, Dino.mint);
-    spike(unit * 0.3, unit * 0.2, unit * 0.4, unit * 0.46, Dino.yellow);
-    spike(unit * 0.58, unit * 0.44, unit * 0.4, unit * 0.46, Dino.pink);
+    // 天线：两根短线 + 黄色小圆点
+    canvas.drawLine(Offset(unit * 0.40, unit * 0.27), Offset(unit * 0.32, unit * 0.10), stroke);
+    canvas.drawLine(Offset(unit * 0.60, unit * 0.27), Offset(unit * 0.68, unit * 0.10), stroke);
+    fill.color = Yumi.yellow;
+    canvas.drawCircle(Offset(unit * 0.31, unit * 0.085), unit * 0.085, fill);
+    canvas.drawCircle(Offset(unit * 0.31, unit * 0.085), unit * 0.085, stroke);
+
+    // 电视机身
+    final body = RRect.fromRectAndRadius(
+      Rect.fromLTWH(unit * 0.09, unit * 0.21, unit * 0.82, unit * 0.70),
+      Radius.circular(unit * 0.23),
+    );
+    fill.color = Yumi.paper;
+    canvas.drawRRect(body, fill);
+    canvas.drawRRect(body, stroke);
+
+    // 薄荷色屏幕 + 播放三角
+    final screen = RRect.fromRectAndRadius(
+      Rect.fromLTWH(unit * 0.20, unit * 0.32, unit * 0.60, unit * 0.36),
+      Radius.circular(unit * 0.10),
+    );
+    fill.color = Yumi.mint;
+    canvas.drawRRect(screen, fill);
+
+    final play = Path()
+      ..moveTo(unit * 0.44, unit * 0.385)
+      ..lineTo(unit * 0.44, unit * 0.545)
+      ..lineTo(unit * 0.585, unit * 0.465)
+      ..close();
+    fill.color = Yumi.ink;
+    canvas.drawPath(play, fill);
+
+    // 机身下方粉色按钮
+    fill.color = Yumi.pink;
+    canvas.drawCircle(Offset(unit * 0.5, unit * 0.775), unit * 0.08, fill);
   }
 
   @override
-  bool shouldRepaint(_SpikePainter oldDelegate) => false;
+  bool shouldRepaint(_MarkPainter oldDelegate) => false;
 }
 
-class DinoBadge extends StatelessWidget {
-  const DinoBadge({
+class YumiBadge extends StatelessWidget {
+  const YumiBadge({
     super.key,
     required this.label,
     this.color,
@@ -326,9 +350,9 @@ class DinoBadge extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
     decoration: BoxDecoration(
-      color: color ?? Dino.yellow,
-      borderRadius: BorderRadius.circular(Dino.pill),
-      border: Border.all(color: Dino.ink.withValues(alpha: 0.75), width: 1.3),
+      color: color ?? Yumi.yellow,
+      borderRadius: BorderRadius.circular(Yumi.pill),
+      border: Border.all(color: Yumi.ink.withValues(alpha: 0.75), width: 1.3),
     ),
     child: Text(
       label,
@@ -338,14 +362,14 @@ class DinoBadge extends StatelessWidget {
         fontSize: 11.5,
         fontWeight: FontWeight.w800,
         height: 1.2,
-        color: foreground ?? Dino.ink,
+        color: foreground ?? Yumi.ink,
       ),
     ),
   );
 }
 
-class DinoSearchPill extends StatelessWidget {
-  const DinoSearchPill({
+class YumiSearchPill extends StatelessWidget {
+  const YumiSearchPill({
     super.key,
     required this.hint,
     this.controller,
@@ -367,13 +391,13 @@ class DinoSearchPill extends StatelessWidget {
       height: 52,
       decoration: BoxDecoration(
         color: colors.surfaceContainer,
-        borderRadius: BorderRadius.circular(Dino.pill),
+        borderRadius: BorderRadius.circular(Yumi.pill),
         border: Border.all(color: colors.outlineVariant, width: 1.6),
         boxShadow: dark
             ? null
             : [
                 BoxShadow(
-                  color: Dino.ink.withValues(alpha: 0.06),
+                  color: Yumi.ink.withValues(alpha: 0.06),
                   offset: const Offset(0, 3),
                   blurRadius: 0,
                 ),
@@ -386,13 +410,13 @@ class DinoSearchPill extends StatelessWidget {
             width: 36,
             height: 36,
             decoration: const BoxDecoration(
-              color: Dino.mintPale,
+              color: Yumi.mintPale,
               shape: BoxShape.circle,
             ),
             child: const Icon(
               Icons.search_rounded,
               size: 19,
-              color: Dino.mintDark,
+              color: Yumi.mintDark,
             ),
           ),
           const SizedBox(width: 10),
@@ -400,7 +424,7 @@ class DinoSearchPill extends StatelessWidget {
             child: controller == null
                 ? InkWell(
                     onTap: onTap,
-                    borderRadius: BorderRadius.circular(Dino.pill),
+                    borderRadius: BorderRadius.circular(Yumi.pill),
                     child: Align(
                       alignment: Alignment.centerLeft,
                       child: Text(
@@ -438,8 +462,8 @@ class DinoSearchPill extends StatelessWidget {
   }
 }
 
-class DinoDotPattern extends StatelessWidget {
-  const DinoDotPattern({super.key, required this.child, this.opacity = 0.05});
+class YumiDotPattern extends StatelessWidget {
+  const YumiDotPattern({super.key, required this.child, this.opacity = 0.05});
   final Widget child;
   final double opacity;
 
@@ -449,7 +473,7 @@ class DinoDotPattern extends StatelessWidget {
     return RepaintBoundary(
       child: CustomPaint(
         painter: _DotPainter(
-          color: (dark ? Colors.white : Dino.ink).withValues(alpha: opacity),
+          color: (dark ? Colors.white : Yumi.ink).withValues(alpha: opacity),
         ),
         child: child,
       ),

@@ -10,18 +10,18 @@ from urllib.parse import quote
 ICON_PATH = 'ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-1024x1024@1x.png'
 TINT_COLOR = '#FF664F'
 DEVELOPER_NAME = 'Xanerix'
-DISPLAY_NAME = '小恐龙短剧'
-DESCRIPTION = '小恐龙短剧播放器，内置红果站源，支持下载、弹幕与多用户。'
+DISPLAY_NAME = 'YUMI短剧'
+DESCRIPTION = 'YUMI短剧播放器，内置红果站源，支持下载、弹幕、追剧与云端同步。'
 
 CHANNELS = {
     'stable': {
-        'identifier': 'com.guoapp.altstore.stable',
-        'name': '小恐龙短剧',
+        'identifier': 'com.yumi.nix.altstore.stable',
+        'name': 'YUMI短剧',
         'subtitle': '正式版更新源',
     },
     'nightly': {
-        'identifier': 'com.guoapp.altstore.nightly',
-        'name': '小恐龙短剧 每夜测试版',
+        'identifier': 'com.yumi.nix.altstore.nightly',
+        'name': 'YUMI短剧 每夜测试版',
         'subtitle': '每日自动构建的测试版更新源',
     },
 }

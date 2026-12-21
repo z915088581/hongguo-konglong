@@ -20,7 +20,7 @@ import '../widgets/focus_ring.dart';
 import '../widgets/page_header.dart';
 import '../widgets/group_card.dart';
 import '../theme/app_theme.dart';
-import '../theme/dino.dart';
+import '../theme/yumi.dart';
 
 class MinePage extends StatelessWidget {
   const MinePage({
@@ -134,13 +134,13 @@ class MinePage extends StatelessWidget {
     return Row(
       spacing: 10,
       children: [
-        item('${store.favorites.length}', tr('追剧'), Dino.mintPale),
+        item('${store.favorites.length}', tr('追剧'), Yumi.mintPale),
         item('${store.history.length}', tr('观看'), colors.surfaceContainer),
         if (store.canDownload)
           item(
             '${downloads.completed}',
             tr('已下载'),
-            Dino.yellow.withValues(alpha: 0.4),
+            Yumi.yellow.withValues(alpha: 0.4),
           ),
       ],
     );
@@ -179,7 +179,7 @@ class MinePage extends StatelessWidget {
         PageHeader(
           title: tr('我的'),
           subtitle: tr('收藏每一次心动'),
-          actions: const [DinoLogo(size: 38)],
+          actions: const [YumiLogo(size: 38)],
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
@@ -265,7 +265,7 @@ class MinePage extends StatelessWidget {
             PageHeader(
               title: tr('我的'),
               subtitle: tr('收藏每一次心动'),
-              actions: const [DinoLogo(size: 38)],
+              actions: const [YumiLogo(size: 38)],
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
@@ -478,7 +478,7 @@ class _UserCard extends StatelessWidget {
               ? null
               : [
                   BoxShadow(
-                    color: Dino.ink.withValues(alpha: 0.08),
+                    color: Yumi.ink.withValues(alpha: 0.08),
                     offset: const Offset(0, 4),
                     blurRadius: 0,
                   ),
@@ -497,7 +497,7 @@ class _UserCard extends StatelessWidget {
                   child: IgnorePointer(
                     child: Opacity(
                       opacity: dark ? 0.08 : 0.11,
-                      child: DinoLogo(size: 118, border: false),
+                      child: YumiLogo(size: 118, border: false),
                     ),
                   ),
                 ),
@@ -513,7 +513,7 @@ class _UserCard extends StatelessWidget {
                           color: colors.primaryContainer,
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: dark ? colors.outline : Dino.ink,
+                            color: dark ? colors.outline : Yumi.ink,
                             width: 1.6,
                           ),
                         ),
@@ -542,7 +542,7 @@ class _UserCard extends StatelessWidget {
                             Row(
                               spacing: 6,
                               children: [
-                                DinoBadge(
+                                YumiBadge(
                                   label: signedIn ? tr('已登录') : tr('未登录'),
                                   color: colors.primaryContainer,
                                   foreground: colors.onPrimaryContainer,

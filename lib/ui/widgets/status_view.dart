@@ -84,7 +84,7 @@ class StatusView extends StatelessWidget {
             if (action case final action?) ...[
               const SizedBox(height: 24),
               FocusRing(
-                radius: Dino.pill,
+                radius: Yumi.pill,
                 child: FilledButton(
                   autofocus: autofocus,
                   onPressed: onAction,

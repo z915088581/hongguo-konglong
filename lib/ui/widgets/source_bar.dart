@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app_language.dart';
 import '../app_scope.dart';
-import '../theme/dino.dart';
+import '../theme/yumi.dart';
 import 'search_field.dart';
 
 class SourceBar extends StatelessWidget {
@@ -38,7 +38,7 @@ class SourceBar extends StatelessWidget {
       source: source,
       onTap: (anchor) => onSwitchSource(anchor),
     );
-    final search = DinoStickerButton(
+    final search = YumiStickerButton(
       icon: Icons.search_rounded,
       tooltip: hint,
       onPressed: onOpenSearch,
@@ -49,10 +49,10 @@ class SourceBar extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 8, 12, 4),
         child: Row(
           children: [
-            const DinoLogo(size: 42),
+            const YumiLogo(size: 42),
             const SizedBox(width: 10),
             const Expanded(
-              child: DinoWordmark(size: 20, tagline: false),
+              child: YumiWordmark(size: 20, tagline: false),
             ),
             ...leading,
             const SizedBox(width: 4),

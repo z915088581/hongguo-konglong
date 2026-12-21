@@ -95,7 +95,7 @@ class _CategoryTabsState<T> extends State<CategoryTabs<T>> {
             : Tooltip(
                 message: tr('全部分类'),
                 child: FocusRing(
-                  radius: Dino.pill,
+                  radius: Yumi.pill,
                   child: Material(
                     color: colors.surfaceContainer,
                     shape: StadiumBorder(
@@ -199,12 +199,12 @@ class _TabChip extends StatelessWidget {
       selected: selected,
       button: true,
       child: FocusRing(
-        radius: Dino.pill,
+        radius: Yumi.pill,
         child: Material(
           type: MaterialType.transparency,
           child: InkWell(
             onTap: onTap,
-            borderRadius: BorderRadius.circular(Dino.pill),
+            borderRadius: BorderRadius.circular(Yumi.pill),
             child: AnimatedContainer(
               duration: duration,
               curve: Motion.standard,
@@ -214,7 +214,7 @@ class _TabChip extends StatelessWidget {
                 color: selected
                     ? colors.primaryContainer
                     : colors.surfaceContainer,
-                borderRadius: BorderRadius.circular(Dino.pill),
+                borderRadius: BorderRadius.circular(Yumi.pill),
                 border: Border.all(
                   color: selected
                       ? colors.primary.withValues(alpha: 0.35)
@@ -225,7 +225,7 @@ class _TabChip extends StatelessWidget {
                     ? null
                     : [
                         BoxShadow(
-                          color: Dino.ink.withValues(alpha: 0.05),
+                          color: Yumi.ink.withValues(alpha: 0.05),
                           offset: const Offset(0, 2),
                           blurRadius: 0,
                         ),

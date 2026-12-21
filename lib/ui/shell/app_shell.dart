@@ -20,7 +20,7 @@ import '../mine/mine_page.dart';
 import '../player/docked_playback_bar.dart';
 import '../update_prompt.dart';
 import '../theme/app_theme.dart';
-import '../theme/dino.dart';
+import '../theme/yumi.dart';
 import '../theme/motion.dart';
 import '../widgets/focus_ring.dart';
 import '../widgets/motion/motion_widgets.dart';
@@ -426,7 +426,7 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
                   if (!covered)
                     HideOnScroll(
                       alignment: Alignment.topCenter,
-                      child: _DinoTabBar(
+                      child: _YumiTabBar(
                         tabs: tabs,
                         selected: _tab,
                         badged: _badged,
@@ -607,8 +607,8 @@ class _TabFade extends StatelessWidget {
   );
 }
 
-class _DinoTabBar extends StatelessWidget {
-  const _DinoTabBar({
+class _YumiTabBar extends StatelessWidget {
+  const _YumiTabBar({
     required this.tabs,
     required this.selected,
     required this.badged,
@@ -636,7 +636,7 @@ class _DinoTabBar extends StatelessWidget {
               ? null
               : [
                   BoxShadow(
-                    color: Dino.ink.withValues(alpha: 0.10),
+                    color: Yumi.ink.withValues(alpha: 0.10),
                     offset: const Offset(0, 4),
                     blurRadius: 0,
                   ),
@@ -646,7 +646,7 @@ class _DinoTabBar extends StatelessWidget {
           children: [
             for (final tab in tabs)
               Expanded(
-                child: _DinoTabItem(
+                child: _YumiTabItem(
                   key: ValueKey('nav-${tab.name}'),
                   tab: tab,
                   selected: tab == selected,
@@ -664,8 +664,8 @@ class _DinoTabBar extends StatelessWidget {
   }
 }
 
-class _DinoTabItem extends StatelessWidget {
-  const _DinoTabItem({
+class _YumiTabItem extends StatelessWidget {
+  const _YumiTabItem({
     super.key,
     required this.tab,
     required this.selected,
@@ -805,15 +805,15 @@ class _SideBarState extends State<_SideBar> {
                       children: [
                         if (expanded)
                           const Expanded(
-                            child: DinoBrandLockup(
+                            child: YumiBrandLockup(
                               logoSize: 40,
                               fontSize: 19,
                             ),
                           )
                         else
-                          const DinoLogo(size: 40),
+                          const YumiLogo(size: 40),
                         if (onToggle != null && expanded)
-                          DinoStickerButton(
+                          YumiStickerButton(
                             icon: Icons.chevron_left_rounded,
                             tooltip: tr('收起侧栏'),
                             size: 38,
@@ -826,7 +826,7 @@ class _SideBarState extends State<_SideBar> {
                     Padding(
                       padding: const EdgeInsets.only(bottom: 14),
                       child: Center(
-                        child: DinoStickerButton(
+                        child: YumiStickerButton(
                           icon: Icons.menu_rounded,
                           tooltip: tr('展开侧栏'),
                           size: 38,

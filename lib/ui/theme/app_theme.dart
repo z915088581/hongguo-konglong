@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 
 import 'motion.dart';
 
-abstract final class Dino {
+abstract final class Yumi {
   static const ink = Color(0xFF1B3A2F);
   static const inkSoft = Color(0xFF5B7568);
   static const mint = Color(0xFF7BD8AC);
@@ -84,31 +84,31 @@ abstract final class AppTheme {
       dynamicSchemeVariant: DynamicSchemeVariant.fidelity,
     ).primary;
     final surface = light
-        ? Dino.mist
+        ? Yumi.mist
         : pureBlack
         ? Colors.black
-        : Dino.night;
+        : Yumi.night;
     return ColorScheme(
       brightness: brightness,
-      primary: light ? Dino.mintDeep : Dino.mint,
-      onPrimary: light ? Colors.white : Dino.ink,
-      primaryContainer: light ? Dino.mintPale : const Color(0xFF22452F),
-      onPrimaryContainer: light ? Dino.mintDark : Dino.mintPale,
+      primary: light ? Yumi.mintDeep : Yumi.mint,
+      onPrimary: light ? Colors.white : Yumi.ink,
+      primaryContainer: light ? Yumi.mintPale : const Color(0xFF22452F),
+      onPrimaryContainer: light ? Yumi.mintDark : Yumi.mintPale,
       secondary: accent,
-      onSecondary: light ? Colors.white : Dino.ink,
-      secondaryContainer: light ? Dino.mintPale : const Color(0xFF22452F),
-      onSecondaryContainer: light ? Dino.mintDark : Dino.mintPale,
-      tertiary: light ? Dino.yellowDeep : Dino.yellow,
-      onTertiary: Dino.ink,
-      tertiaryContainer: Dino.yellow.withValues(alpha: light ? 0.55 : 0.24),
-      onTertiaryContainer: light ? Dino.ink : Dino.yellow,
+      onSecondary: light ? Colors.white : Yumi.ink,
+      secondaryContainer: light ? Yumi.mintPale : const Color(0xFF22452F),
+      onSecondaryContainer: light ? Yumi.mintDark : Yumi.mintPale,
+      tertiary: light ? Yumi.yellowDeep : Yumi.yellow,
+      onTertiary: Yumi.ink,
+      tertiaryContainer: Yumi.yellow.withValues(alpha: light ? 0.55 : 0.24),
+      onTertiaryContainer: light ? Yumi.ink : Yumi.yellow,
       error: const Color(0xFFE0554F),
       onError: Colors.white,
       errorContainer: const Color(0xFFFFE2DE),
       onErrorContainer: const Color(0xFF7A1A12),
       surface: surface,
-      onSurface: light ? Dino.ink : Dino.inkDark,
-      onSurfaceVariant: light ? Dino.inkSoft : const Color(0xFFA8C2B3),
+      onSurface: light ? Yumi.ink : Yumi.inkDark,
+      onSurfaceVariant: light ? Yumi.inkSoft : const Color(0xFFA8C2B3),
       surfaceContainerLowest: light
           ? Colors.white
           : pureBlack
@@ -123,24 +123,24 @@ abstract final class AppTheme {
           ? Colors.white
           : pureBlack
           ? const Color(0xFF0F0F0F)
-          : Dino.nightSurface,
+          : Yumi.nightSurface,
       surfaceContainerHigh: light
           ? Colors.white
           : pureBlack
           ? const Color(0xFF171717)
-          : Dino.nightHigh,
+          : Yumi.nightHigh,
       surfaceContainerHighest: light
-          ? Dino.mistDeep
+          ? Yumi.mistDeep
           : pureBlack
           ? const Color(0xFF222222)
           : const Color(0xFF2A4536),
       outline: light ? const Color(0xFFA9CBB7) : const Color(0xFF3F5B4B),
-      outlineVariant: light ? Dino.line : Dino.nightLine,
-      inverseSurface: light ? Dino.ink : Dino.paper,
-      onInverseSurface: light ? Dino.paper : Dino.ink,
-      inversePrimary: Dino.mint,
+      outlineVariant: light ? Yumi.line : Yumi.nightLine,
+      inverseSurface: light ? Yumi.ink : Yumi.paper,
+      onInverseSurface: light ? Yumi.paper : Yumi.ink,
+      inversePrimary: Yumi.mint,
       shadow: Colors.transparent,
-      scrim: Dino.ink,
+      scrim: Yumi.ink,
       surfaceTint: Colors.transparent,
     );
   }
@@ -282,7 +282,7 @@ abstract final class AppTheme {
         margin: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(Dino.radius),
+          borderRadius: BorderRadius.circular(Yumi.radius),
           side: BorderSide(color: colors.outlineVariant, width: 1.6),
         ),
       ),
@@ -354,23 +354,23 @@ abstract final class AppTheme {
         prefixIconColor: colors.onSurfaceVariant,
         suffixIconColor: colors.onSurfaceVariant,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(Dino.radiusSmall),
+          borderRadius: BorderRadius.circular(Yumi.radiusSmall),
           borderSide: BorderSide(color: colors.outlineVariant, width: 1.6),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(Dino.radiusSmall),
+          borderRadius: BorderRadius.circular(Yumi.radiusSmall),
           borderSide: BorderSide(color: colors.outlineVariant, width: 1.6),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(Dino.radiusSmall),
+          borderRadius: BorderRadius.circular(Yumi.radiusSmall),
           borderSide: BorderSide(color: colors.primary, width: 2),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(Dino.radiusSmall),
+          borderRadius: BorderRadius.circular(Yumi.radiusSmall),
           borderSide: BorderSide(color: colors.error, width: 1.8),
         ),
         focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(Dino.radiusSmall),
+          borderRadius: BorderRadius.circular(Yumi.radiusSmall),
           borderSide: BorderSide(color: colors.error, width: 2),
         ),
       ),
@@ -401,9 +401,9 @@ abstract final class AppTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: light ? Dino.ink : colors.surfaceContainerHighest,
+        backgroundColor: light ? Yumi.ink : colors.surfaceContainerHighest,
         contentTextStyle: text.bodyMedium?.copyWith(
-          color: light ? Dino.paper : colors.onSurface,
+          color: light ? Yumi.paper : colors.onSurface,
           fontWeight: FontWeight.w600,
         ),
         elevation: 0,
@@ -447,11 +447,11 @@ abstract final class AppTheme {
       ),
       tooltipTheme: TooltipThemeData(
         decoration: BoxDecoration(
-          color: light ? Dino.ink : colors.surfaceContainerHighest,
+          color: light ? Yumi.ink : colors.surfaceContainerHighest,
           borderRadius: BorderRadius.circular(12),
         ),
         textStyle: const TextStyle(
-          color: Dino.paper,
+          color: Yumi.paper,
           fontSize: 12.5,
           fontWeight: FontWeight.w600,
         ),
@@ -463,7 +463,7 @@ abstract final class AppTheme {
         linearTrackColor: colors.primaryContainer,
         circularTrackColor: colors.primaryContainer,
         linearMinHeight: 6,
-        borderRadius: BorderRadius.circular(Dino.pill),
+        borderRadius: BorderRadius.circular(Yumi.pill),
       ),
       sliderTheme: base.sliderTheme.copyWith(
         activeTrackColor: colors.primary,
@@ -507,7 +507,7 @@ abstract final class AppTheme {
         textColor: colors.onSurface,
         contentPadding: const EdgeInsets.symmetric(horizontal: 18),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(Dino.radiusSmall),
+          borderRadius: BorderRadius.circular(Yumi.radiusSmall),
         ),
       ),
       tabBarTheme: TabBarThemeData(

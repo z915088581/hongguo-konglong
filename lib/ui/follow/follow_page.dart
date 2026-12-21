@@ -11,7 +11,7 @@ import '../app_scope.dart';
 import '../detail/detail_page.dart';
 import '../settings/settings_rows.dart';
 import '../shell/app_shell.dart';
-import '../theme/dino.dart';
+import '../theme/yumi.dart';
 import '../widgets/drama_grid.dart';
 import '../widgets/drama_tile.dart';
 import '../widgets/focus_ring.dart';
@@ -667,7 +667,7 @@ class _FollowPageState extends State<FollowPage> {
                 SliverPadding(
                   padding: EdgeInsets.fromLTRB(inset + 2, 14, inset, 12),
                   sliver: SliverToBoxAdapter(
-                    child: DinoSectionHead(
+                    child: YumiSectionHead(
                       title: label,
                       subtitle: tr('{0} 部', [dramas.length]),
                     ),

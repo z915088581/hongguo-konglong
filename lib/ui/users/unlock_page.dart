@@ -5,7 +5,7 @@ import '../../local_store.dart';
 import '../app_scope.dart';
 import '../settings/backup_actions.dart';
 import '../settings/settings_rows.dart';
-import '../theme/dino.dart';
+import '../theme/yumi.dart';
 import '../widgets/focus_ring.dart';
 import '../widgets/motion/motion_widgets.dart';
 import 'users_view.dart';
@@ -62,13 +62,13 @@ class _UnlockPageState extends State<UnlockPage> {
                   EnterOnce(
                     id: 'logo',
                     played: _entered,
-                    child: const Center(child: DinoLogo(size: 100)),
+                    child: const Center(child: YumiLogo(size: 100)),
                   ),
                   EnterOnce(
                     id: 'wordmark',
                     played: _entered,
                     child: const Center(
-                      child: DinoWordmark(size: 30),
+                      child: YumiWordmark(size: 30),
                     ),
                   ),
                   EnterOnce(

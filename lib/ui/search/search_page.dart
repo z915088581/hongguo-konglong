@@ -13,7 +13,7 @@ import '../../source_catalog.dart';
 import '../app_scope.dart';
 import '../detail/detail_page.dart';
 import '../shell/app_shell.dart';
-import '../theme/dino.dart';
+import '../theme/yumi.dart';
 import '../theme/motion.dart';
 import '../widgets/category_tabs.dart';
 import '../widgets/choice_panel.dart';
@@ -394,7 +394,7 @@ class _SearchPageState extends State<SearchPage> {
           ? const EdgeInsets.fromLTRB(televisionInset, 8, televisionInset, 27)
           : const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
-        DinoSectionHead(
+        YumiSectionHead(
           title: tr('最近搜索'),
           trailing: FocusRing(
             radius: 999,

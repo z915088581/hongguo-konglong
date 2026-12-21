@@ -7,7 +7,7 @@ import '../../models.dart';
 import '../app_scope.dart';
 import '../shell/app_shell.dart';
 import '../theme/app_theme.dart';
-import '../theme/dino.dart';
+import '../theme/yumi.dart';
 import '../widgets/cover_image.dart';
 import '../widgets/drama_grid.dart';
 import '../widgets/focus_ring.dart';
@@ -164,10 +164,10 @@ class ExploreHero extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 7 * k,
       children: [
-        DinoBadge(
+        YumiBadge(
           label: kicker,
-          color: dark ? Dino.mint : colors.surfaceContainer,
-          foreground: Dino.ink,
+          color: dark ? Yumi.mint : colors.surfaceContainer,
+          foreground: Yumi.ink,
         ),
         TranslatedText(
           drama.title,
@@ -217,12 +217,12 @@ class ExploreHero extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: 2),
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(Dino.pill),
+              borderRadius: BorderRadius.circular(Yumi.pill),
               child: LinearProgressIndicator(
                 value: progress.clamp(0.0, 1.0),
                 minHeight: 6,
                 color: colors.primary,
-                backgroundColor: Dino.ink.withValues(alpha: 0.10),
+                backgroundColor: Yumi.ink.withValues(alpha: 0.10),
               ),
             ),
           ),
@@ -233,13 +233,13 @@ class ExploreHero extends StatelessWidget {
               spacing: 10 * k,
               children: [
                 FocusRing(
-                  radius: Dino.pill,
+                  radius: Yumi.pill,
                   child: FilledButton.icon(
                     autofocus: television && ShellForeground.of(context),
                     onPressed: onPlay,
                     style: FilledButton.styleFrom(
-                      backgroundColor: dark ? Dino.mint : Dino.ink,
-                      foregroundColor: dark ? Dino.ink : Dino.paper,
+                      backgroundColor: dark ? Yumi.mint : Yumi.ink,
+                      foregroundColor: dark ? Yumi.ink : Yumi.paper,
                       minimumSize: buttonSize,
                       padding: EdgeInsets.fromLTRB(16 * k, 0, 22 * k, 0),
                       iconSize: 20 * k,
@@ -251,14 +251,14 @@ class ExploreHero extends StatelessWidget {
                     ),
                     icon: Icon(
                       Icons.play_arrow_rounded,
-                      color: dark ? Dino.ink : Dino.yellow,
+                      color: dark ? Yumi.ink : Yumi.yellow,
                     ),
                     label: Text(action),
                   ),
                 ),
                 if (metrics.detail)
                   FocusRing(
-                    radius: Dino.pill,
+                    radius: Yumi.pill,
                     child: OutlinedButton(
                       onPressed: onDetail,
                       style: OutlinedButton.styleFrom(
@@ -292,7 +292,7 @@ class ExploreHero extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(metrics.radius),
           border: Border.all(
-            color: dark ? colors.outline : Dino.ink,
+            color: dark ? colors.outline : Yumi.ink,
             width: 2,
           ),
           gradient: LinearGradient(
@@ -306,7 +306,7 @@ class ExploreHero extends StatelessWidget {
               ? null
               : [
                   BoxShadow(
-                    color: Dino.ink.withValues(alpha: 0.14),
+                    color: Yumi.ink.withValues(alpha: 0.14),
                     offset: const Offset(0, 6),
                     blurRadius: 0,
                   ),
@@ -321,7 +321,7 @@ class ExploreHero extends StatelessWidget {
               child: IgnorePointer(
                 child: Opacity(
                   opacity: dark ? 0.10 : 0.16,
-                  child: DinoLogo(
+                  child: YumiLogo(
                     size: metrics.height * 0.86,
                     border: false,
                   ),
@@ -342,14 +342,14 @@ class ExploreHero extends StatelessWidget {
                           metrics.coverRadius,
                         ),
                         border: Border.all(
-                          color: dark ? colors.outline : Dino.ink,
+                          color: dark ? colors.outline : Yumi.ink,
                           width: 1.8,
                         ),
                         boxShadow: dark
                             ? null
                             : [
                                 BoxShadow(
-                                  color: Dino.ink.withValues(alpha: 0.2),
+                                  color: Yumi.ink.withValues(alpha: 0.2),
                                   offset: const Offset(2, 5),
                                   blurRadius: 0,
                                 ),

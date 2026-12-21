@@ -9,7 +9,7 @@ import '../app_scope.dart';
 import '../detail/detail_page.dart';
 import '../settings/settings_rows.dart';
 import '../shell/app_shell.dart';
-import '../theme/dino.dart';
+import '../theme/yumi.dart';
 import '../theme/motion.dart';
 import '../widgets/drama_grid.dart';
 import '../widgets/drama_tile.dart';
@@ -559,7 +559,7 @@ class _HistoryPageState extends State<HistoryPage> {
               SliverPadding(
                 padding: EdgeInsets.fromLTRB(inset + 2, 14, inset, 12),
                 sliver: SliverToBoxAdapter(
-                  child: DinoSectionHead(
+                  child: YumiSectionHead(
                     title: period.label,
                     subtitle: tr('{0} 条', [entries.length]),
                   ),

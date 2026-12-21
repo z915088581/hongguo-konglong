@@ -989,7 +989,7 @@ class _DetailPageState extends State<DetailPage> {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(m.coverRadius),
         border: Border.all(
-          color: dark ? colors.outline : Dino.ink,
+          color: dark ? colors.outline : Yumi.ink,
           width: 1.6,
         ),
         boxShadow: dark
@@ -1002,7 +1002,7 @@ class _DetailPageState extends State<DetailPage> {
               ]
             : [
                 BoxShadow(
-                  color: Dino.ink.withValues(alpha: 0.22),
+                  color: Yumi.ink.withValues(alpha: 0.22),
                   offset: const Offset(0, 6),
                   blurRadius: 0,
                 ),
@@ -1820,7 +1820,7 @@ class _EpisodeCell extends StatelessWidget {
           ? FontWeight.w400
           : FontWeight.w600,
       color: current
-          ? Dino.paper
+          ? Yumi.paper
           : watched
           ? colors.onSurfaceVariant
           : colors.onSurface,
@@ -1840,11 +1840,11 @@ class _EpisodeCell extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           child: Ink(
             decoration: BoxDecoration(
-              color: current ? Dino.ink : colors.surfaceContainer,
+              color: current ? Yumi.ink : colors.surfaceContainer,
               borderRadius: radius,
               border: Border.all(
                 color: current
-                    ? Dino.ink
+                    ? Yumi.ink
                     : colors.outlineVariant,
                 width: 1.4,
               ),
@@ -1884,7 +1884,7 @@ class _EpisodeCell extends StatelessWidget {
                           fontSize: metrics.cellText - 7,
                           fontWeight: FontWeight.w800,
                           color: current
-                              ? Dino.yellow
+                              ? Yumi.yellow
                               : dark
                               ? vipGold
                               : const Color(0xFFB08200),

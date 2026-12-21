@@ -63,7 +63,7 @@ Flutter 界面 + Go 原生核心。站源请求、解析、签名、缓存、下
 
 - **FFI**：`native/bridge` 以 `-buildmode=c-shared` 只导出 `DuanjuRequest(json) -> json` 与 `DuanjuFree`。`lib/core_bridge.dart` 的 `NativeRepository` 把每次调用编码成 `{"action": ...}`，在 `Isolate.run` 中调用；Go 侧在 `native/core/app_runtime.go` 的 `NativeRequest` 里按 action 分派，新增能力两端都要改。Android 与 Windows 动态加载（`libduanju_core.so` / `duanju_core.dll`）；iOS 与 macOS 改成 `-buildmode=c-archive` 静态库链进主程序，Dart 侧用 `DynamicLibrary.process()` 查符号，避免 dylib 的签名与校验问题。
 - **Go 核心**：`native/core` 是运行时。站源模块由 `module_loader.go` 读清单并注册，`module_script.go` 用 [goja](https://github.com/dop251/goja) 执行并适配成内部 `Provider` 接口。`app_*.go` 是业务（目录缓存、下载、弹幕、存储、设置），`network_*.go` 是 HTTP 客户端、DNS/DoH、CDN、限流与重定向校验，`app_stream.go` 在本机起播放代理，重写 HLS playlist、透传 Range 并处理带密钥的媒体。
-- **Flutter**：界面在 `lib/ui/`（按页面分子目录，入口 `lib/main.dart` → `lib/ui/app.dart`），逻辑层平铺在 `lib/`，状态管理只用 `ChangeNotifier`。主题与品牌组件在 `lib/ui/theme/`（`app_theme.dart`、`dino.dart`）。
+- **Flutter**：界面在 `lib/ui/`（按页面分子目录，入口 `lib/main.dart` → `lib/ui/app.dart`），逻辑层平铺在 `lib/`，状态管理只用 `ChangeNotifier`。主题与品牌组件在 `lib/ui/theme/`（`app_theme.dart`、`yumi.dart`）。
 - **播放与下载**：播放器用 [media_kit](https://github.com/media-kit/media-kit) / libmpv；Android 另有一条 ExoPlayer 通路（`android/app/src/main/kotlin`，硬解优先用原生 `SurfaceView` 直出）。每集下载完由 [FFmpegKit min-gpl](https://github.com/sk3llo/ffmpeg_kit_flutter) 转成单个 mp4，只换封装、不重新编码。
 - **本地数据**：存储格式须兼容旧版。本地快照遇到未知键会整体报错，新增设置若要兼容旧版须存为快照外的独立键。
 
@@ -126,7 +126,7 @@ Flutter 界面 + Go 原生核心。站源请求、解析、签名、缓存、下
 
 本仓库是 [Xanerix/guoapp](https://github.com/Xanerix/guoapp) 的分支，出包与文档都按本分支的实际行为书写：
 
-- 应用名「小恐龙短剧」，界面整体重做（浅薄荷主题，`lib/ui/theme/dino.dart`）。
+- 应用名「YUMI短剧」，界面采用浅薄荷主题（`lib/ui/theme/yumi.dart`），品牌形象为原创小电视吉祥物。
 - 只保留内置红果站源：移除模块商店与站源管理入口，模块不再回落到远程地址；内置模块改为 GitHub 直连热更新（Ed25519 + SHA-256）。
 - 启动不展示服务条款页；应用内检查更新与匿名使用统计默认关闭。
 - 降低耗电：进度落盘 20 秒一次且后台非播放时跳过，播放健康检查按需启停，下载列表按有无任务在 2 秒与 20 秒之间轮询，取色监听与追剧检查进入后台暂停。

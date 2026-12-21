@@ -13,7 +13,7 @@ import '../app_scope.dart';
 import '../cover_blur.dart';
 import '../shell/app_shell.dart';
 import '../theme/motion.dart';
-import '../theme/dino.dart';
+import '../theme/yumi.dart';
 import '../detail/detail_page.dart';
 import '../widgets/bar_button.dart';
 import '../widgets/category_tabs.dart';
@@ -518,9 +518,9 @@ class ExplorePageState extends State<ExplorePage> {
             SliverPadding(
               padding: EdgeInsets.fromLTRB(inset, 18, inset, 4),
               sliver: SliverToBoxAdapter(
-                child: DinoSectionHead(
+                child: YumiSectionHead(
                   title: tab.id == recommendTab.id
-                      ? tr('恐龙精选')
+                      ? tr('YUMI精选')
                       : _tabName(tab),
                   subtitle: tr('共 {0} 部 · 下拉刷新', [items.length]),
                 ),
