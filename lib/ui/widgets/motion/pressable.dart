@@ -37,7 +37,8 @@ class _PressableScaleState extends State<PressableScale> {
 
   @override
   Widget build(BuildContext context) {
-    final reduce = Motion.reduced(context);
+    // 按压回弹属于即时操作反馈：即使用户系统开启了「移除动画」也要保留，
+    // 否则可点组件在真机上会看起来完全“点不动”。松手用 easeOutBack 做轻微回弹。
     return Listener(
       behavior: HitTestBehavior.translucent,
       onPointerDown: (event) {
@@ -67,9 +68,9 @@ class _PressableScaleState extends State<PressableScale> {
         _set(false);
       },
       child: AnimatedScale(
-        scale: _down && !reduce ? widget.scale : 1.0,
-        curve: _down ? Curves.easeOutCubic : Motion.enter,
-        duration: reduce ? Duration.zero : Motion.of(context, widget.duration),
+        scale: _down ? widget.scale : 1.0,
+        curve: _down ? Curves.easeOutCubic : Curves.easeOutBack,
+        duration: widget.duration,
         child: widget.child,
       ),
     );

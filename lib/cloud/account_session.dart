@@ -234,6 +234,58 @@ class CloudAccountSession extends ChangeNotifier {
     return id;
   }
 
+  // -------------------------------------------- 短剧快照命名空间（与 YUMI Music 共存）
+  //
+  // 统一账号桶里的加密快照是 YUMI Music 的格式（fav/recent/playlists/...）。
+  // 短剧数据固定放在 `duanju` 子键里，读写时保留其它端（音乐）的字段；
+  // 同时兼容 2.2.0 及之前直接写顶层 `schema/app/history/...` 的旧短剧快照。
+  static const _dramaKey = 'duanju';
+  static const _legacyApp = 'zhenguojian';
+  static const _legacyDramaKeys = <String>[
+    'schema',
+    'app',
+    'history',
+    'favorites',
+    'followStates',
+    'reserved',
+    'liked',
+    'recentSearches',
+    'meta',
+    'updatedAt',
+  ];
+
+  static Map<String, dynamic>? _unwrapDrama(Map<String, dynamic>? raw) {
+    if (raw == null) return null;
+    final inner = raw[_dramaKey];
+    if (inner is Map) return Map<String, dynamic>.from(inner);
+    if (raw['schema'] == 1 && raw['app'] == _legacyApp) {
+      return Map<String, dynamic>.from(raw);
+    }
+    return null;
+  }
+
+  static Map<String, dynamic> _packDrama(
+    Map<String, dynamic>? existing,
+    Map<String, dynamic> drama, {
+    required String uid,
+    required String nick,
+  }) {
+    final out = existing == null
+        ? <String, dynamic>{}
+        : Map<String, dynamic>.from(existing);
+    if (out['schema'] == 1 && out['app'] == _legacyApp) {
+      for (final key in _legacyDramaKeys) {
+        out.remove(key);
+      }
+    }
+    final now = DateTime.now().millisecondsSinceEpoch;
+    out['id'] = uid;
+    if (nick.isNotEmpty) out['nick'] = nick;
+    out['updated'] = now;
+    out[_dramaKey] = drama;
+    return out;
+  }
+
   // ------------------------------------------------------------ 对外接口
 
   /// 注册：昵称非空即可，重名允许；返回 8 位 ID。
@@ -267,7 +319,8 @@ class CloudAccountSession extends ChangeNotifier {
         ..['id'] = id
         ..['nick'] = n
         ..['updated'] = DateTime.now().millisecondsSinceEpoch;
-      sealSnapshot(a, snap, pwd, salt);
+      final envelope = _packDrama(null, snap, uid: id, nick: n);
+      sealSnapshot(a, envelope, pwd, salt);
       all[_accountKey(id)] = a;
       _bindDeviceCode(root, deviceRecoveryCode(), deviceKey(), id);
       root['accounts'] = all;
@@ -286,85 +339,132 @@ class CloudAccountSession extends ChangeNotifier {
     return r;
   }
 
-  /// 登录：8 位 ID 或 11 位手机号 + 密码，返回解密后的云端快照。
-  Future<AccountResult> login(String idOrPhone, String pwd) async {
+  /// 在给定 root 上校验账号密码并解出短剧快照。
+  /// [fromCache] 为 true 时，任何未命中（账号缺失 / 密码不符 / 密文损坏）
+  /// 都返回 null，由调用方回退到网络重新校验；为 false 时返回具体错误。
+  AccountResult? _tryLogin(
+    Map<String, dynamic> root,
+    String raw,
+    String pwd, {
+    required bool fromCache,
+  }) {
     final r = AccountResult();
-    try {
-      final raw = idOrPhone.trim();
-      final root = await _bucket.readRoot();
-      final all = _accounts(root);
-      String uid;
-      final byPhone = RegExp(r'^\d{11}$').hasMatch(raw);
-      if (byPhone) {
-        uid = _findPhoneAccountId(root, raw);
-        if (uid.isEmpty) {
-          r.status = statusNoAccount;
-          r.message = '该手机号还没有绑定云账号';
-          return r;
-        }
-      } else {
-        if (!RegExp(r'^\d{8}$').hasMatch(raw)) {
-          r.status = statusNoAccount;
-          r.message = '请输入 8 位云账号 ID 或 11 位手机号';
-          return r;
-        }
-        uid = raw;
-      }
-      final a = _findAccount(all, uid);
-      if (a == null) {
+    final all = _accounts(root);
+    String uid;
+    final byPhone = RegExp(r'^\d{11}$').hasMatch(raw);
+    if (byPhone) {
+      uid = _findPhoneAccountId(root, raw);
+      if (uid.isEmpty) {
+        if (fromCache) return null;
         r.status = statusNoAccount;
-        r.message = '云账号不存在';
+        r.message = '该手机号还没有绑定云账号';
         return r;
       }
-      final salt = a['salt'] as String? ?? '';
-      final saved = a['pwd'] as String? ?? '';
-      if (salt.isEmpty ||
-          saved.isEmpty ||
-          saved != hashPassword(pwd, salt)) {
-        r.status = statusBadPassword;
-        r.message = '账号或密码不正确';
+    } else {
+      if (!RegExp(r'^\d{8}$').hasMatch(raw)) {
+        if (fromCache) return null;
+        r.status = statusNoAccount;
+        r.message = '请输入 8 位云账号 ID 或 11 位手机号';
         return r;
       }
-      final data = openSnapshot(a, pwd);
-      if (data == null) {
-        r.status = statusCorrupt;
-        r.message = '云端数据校验失败，已阻止覆盖本机';
-        return r;
-      }
-      data['id'] = uid;
-      var nick = data['nick'] as String? ?? '';
-      if (nick.isEmpty) nick = a['nickPub'] as String? ?? uid;
-      data['nick'] = nick;
+      uid = raw;
+    }
+    final a = _findAccount(all, uid);
+    if (a == null) {
+      if (fromCache) return null;
+      r.status = statusNoAccount;
+      r.message = '云账号不存在';
+      return r;
+    }
+    final salt = a['salt'] as String? ?? '';
+    final saved = a['pwd'] as String? ?? '';
+    if (salt.isEmpty ||
+        saved.isEmpty ||
+        saved != hashPassword(pwd, salt)) {
+      if (fromCache) return null;
+      r.status = statusBadPassword;
+      r.message = '账号或密码不正确';
+      return r;
+    }
+    final opened = openSnapshot(a, pwd);
+    if (opened == null) {
+      if (fromCache) return null;
+      r.status = statusCorrupt;
+      r.message = '云端数据校验失败，已阻止覆盖本机';
+      return r;
+    }
+    final data = _unwrapDrama(opened) ?? <String, dynamic>{};
+    data['id'] = uid;
+    var nick = data['nick'] as String? ?? '';
+    if (nick.isEmpty) nick = opened['nick'] as String? ?? a['nickPub'] as String? ?? uid;
+    data['nick'] = nick;
 
+    if (fromCache) {
+      // 缓存登录：先返回，后台再拉最新 root 并补写设备指纹。
+      unawaited(_warmAfterCache(uid));
+    } else if (!_deviceKnown(a, uid)) {
       // 新设备指纹回写放到后台，不阻塞登录成功返回。
-      if (!_deviceKnown(a, uid)) {
-        try {
-          _touchDevice(a, deviceKey());
-          _bindDeviceCode(root, deviceRecoveryCode(), deviceKey(), uid);
-          all[_accountKey(uid)] = a;
-          root['accounts'] = all;
-          unawaited(_bucket.writeRoot(root).catchError((_) {}));
-        } catch (_) {}
-      }
+      try {
+        _touchDevice(a, deviceKey());
+        _bindDeviceCode(root, deviceRecoveryCode(), deviceKey(), uid);
+        all[_accountKey(uid)] = a;
+        root['accounts'] = all;
+        unawaited(_bucket.writeRoot(root).catchError((_) {}));
+      } catch (_) {}
+    }
 
-      _persist(
-        id: uid,
-        nick: nick,
-        phone: normalizePhone(a['phone'] as String? ?? ''),
-        password: pwd,
-      );
-      r.status = statusOk;
-      r.id = uid;
-      r.nick = nick;
-      r.phoneMask = maskPhone(_phoneOf(a));
-      r.deviceOk = true;
-      r.snapshot = data;
-      r.message = '登录成功';
+    _persist(
+      id: uid,
+      nick: nick,
+      phone: normalizePhone(a['phone'] as String? ?? ''),
+      password: pwd,
+    );
+    r.status = statusOk;
+    r.id = uid;
+    r.nick = nick;
+    r.phoneMask = maskPhone(_phoneOf(a));
+    r.deviceOk = true;
+    r.snapshot = data;
+    r.message = '登录成功';
+    return r;
+  }
+
+  Future<void> _warmAfterCache(String uid) async {
+    try {
+      final root = await _bucket.readRoot(fresh: true);
+      final all = _accounts(root);
+      final a = _findAccount(all, uid);
+      if (a == null) return;
+      if (!_deviceAllowed(a, deviceKey())) {
+        _touchDevice(a, deviceKey());
+        _bindDeviceCode(root, deviceRecoveryCode(), deviceKey(), uid);
+        all[_accountKey(uid)] = a;
+        root['accounts'] = all;
+        await _bucket.writeRoot(root);
+      }
+    } catch (_) {}
+  }
+
+  /// 登录：8 位 ID 或 11 位手机号 + 密码，返回解密后的云端快照。
+  ///
+  /// 先用本机持久化的上一份有效 root 做毫秒级校验（纯本地解密），
+  /// 命中后立即返回并后台刷新云端 root；未命中才走网络四桶竞速。
+  Future<AccountResult> login(String idOrPhone, String pwd) async {
+    final raw = idOrPhone.trim();
+    final cached = _bucket.cachedRoot();
+    if (cached != null) {
+      final quick = _tryLogin(cached, raw, pwd, fromCache: true);
+      if (quick != null) return quick;
+    }
+    try {
+      final root = await _bucket.readRoot(fresh: true);
+      return _tryLogin(root, raw, pwd, fromCache: false)!;
     } catch (e) {
+      final r = AccountResult();
       r.status = statusNetwork;
       r.message = _err(e);
+      return r;
     }
-    return r;
   }
 
   /// 只读拉取，不写设备指纹、不碰云端 root。
@@ -372,7 +472,7 @@ class CloudAccountSession extends ChangeNotifier {
     final r = AccountResult();
     try {
       final raw = idOrPhone.trim();
-      final root = await _bucket.readRoot();
+      final root = await _bucket.readRoot(fresh: true);
       final all = _accounts(root);
       String uid;
       final byPhone = RegExp(r'^\d{11}$').hasMatch(raw);
@@ -406,19 +506,28 @@ class CloudAccountSession extends ChangeNotifier {
         r.message = '账号或密码不正确';
         return r;
       }
-      final data = openSnapshot(a, pwd);
-      if (data == null) {
+      final opened = openSnapshot(a, pwd);
+      if (opened == null) {
         r.status = statusCorrupt;
         r.message = '云端数据校验失败';
         return r;
       }
-      data['id'] = uid;
-      var nick = data['nick'] as String? ?? '';
-      if (nick.isEmpty) nick = a['nickPub'] as String? ?? uid;
-      data['nick'] = nick;
+      final nick = opened['nick'] as String? ??
+          a['nickPub'] as String? ??
+          uid;
+      final data = _unwrapDrama(opened);
       r.status = statusOk;
       r.id = uid;
       r.nick = nick;
+      r.phoneMask = maskPhone(_phoneOf(a));
+      if (data == null) {
+        // 统一账号桶里还没有短剧数据（或只有 YUMI Music 的数据）：视为远端为空。
+        r.snapshot = null;
+        r.message = '云端暂无短剧记录';
+        return r;
+      }
+      data['id'] = uid;
+      if ((data['nick'] as String? ?? '').isEmpty) data['nick'] = nick;
       r.snapshot = data;
       r.message = '已拉取云端快照';
     } catch (e) {
@@ -553,7 +662,9 @@ class CloudAccountSession extends ChangeNotifier {
       a['salt'] = salt;
       a['pwd'] = hashPassword(newPwd, salt);
       a['updated'] = DateTime.now().millisecondsSinceEpoch;
-      sealSnapshot(a, snapshot, newPwd, salt);
+      // 找回密码拿不到旧密码，无法解出旧的音乐密文，只能重建含短剧数据的信封。
+      final envelope = _packDrama(null, snapshot, uid: uid, nick: nick);
+      sealSnapshot(a, envelope, newPwd, salt);
       _bindDeviceCode(root, deviceRecoveryCode(), deviceKey(), uid);
       all[_accountKey(uid)] = a;
       root['accounts'] = all;
@@ -584,7 +695,7 @@ class CloudAccountSession extends ChangeNotifier {
       return r;
     }
     try {
-      final root = await _bucket.readRoot();
+      final root = await _bucket.readRoot(fresh: true);
       final all = _accounts(root);
       final a = _findAccount(all, uid);
       if (a == null) {
@@ -595,7 +706,21 @@ class CloudAccountSession extends ChangeNotifier {
       final salt = a['salt'] as String? ?? '';
       snapshot['id'] = uid;
       snapshot['updated'] = DateTime.now().millisecondsSinceEpoch;
-      sealSnapshot(a, snapshot, pwd, salt);
+      // 先解开账号现有快照，保留 YUMI Music 写入的字段，再把短剧数据放进
+      // `duanju` 子键，避免整包覆盖导致音乐端数据丢失或短剧端读不懂。
+      final existing = openSnapshot(a, pwd);
+      if (existing == null && (a['enc'] == 1 || a['payload'] != null)) {
+        r.status = statusCorrupt;
+        r.message = '云端数据校验失败，请重新登录后再同步';
+        return r;
+      }
+      final merged = _packDrama(
+        existing,
+        snapshot,
+        uid: uid,
+        nick: _nick ?? '',
+      );
+      sealSnapshot(a, merged, pwd, salt);
       all[_accountKey(uid)] = a;
       root['accounts'] = all;
       await _bucket.writeRoot(root);

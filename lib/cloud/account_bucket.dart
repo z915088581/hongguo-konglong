@@ -72,6 +72,32 @@ class AccountBucket {
 
   // ---------------------------------------------------------------- 读取
 
+  /// 本机最近一次有效的云端 root（内存优先，其次持久化备份）。
+  /// 用于登录时先做纯本地秒开校验，不访问网络。
+  Map<String, dynamic>? cachedRoot() {
+    final mem = _cachedRoot;
+    if (mem != null && _hasAccounts(mem)) {
+      _cachedAt ??= DateTime.now();
+      return _copyRoot(mem);
+    }
+    try {
+      final backup = _localBackup();
+      if (_hasAccounts(backup)) {
+        _cachedRoot = _copyRoot(backup);
+        _cachedAt = DateTime.now();
+        return _copyRoot(backup);
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  /// 后台刷新最新 root（不阻塞调用方）。
+  Future<void> warmFresh() async {
+    try {
+      await readRoot(fresh: true);
+    } catch (_) {}
+  }
+
   Future<Map<String, dynamic>> readRoot({bool fresh = false}) async {
     final cached = _cachedRoot;
     final at = _cachedAt;
@@ -152,7 +178,7 @@ class AccountBucket {
       pending--;
       if (root != null && _hasAccounts(root)) {
         roots.add(root);
-        settle ??= Timer(const Duration(milliseconds: 220), finish);
+        settle ??= Timer(const Duration(milliseconds: 120), finish);
       }
       if (pending == 0) finish();
     }

@@ -671,7 +671,7 @@ class _YumiTabBar extends StatelessWidget {
   }
 }
 
-class _YumiTabItem extends StatelessWidget {
+class _YumiTabItem extends StatefulWidget {
   const _YumiTabItem({
     super.key,
     required this.tab,
@@ -685,77 +685,144 @@ class _YumiTabItem extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
+  State<_YumiTabItem> createState() => _YumiTabItemState();
+}
+
+class _YumiTabItemState extends State<_YumiTabItem>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pop;
+  late final Animation<double> _popScale;
+
+  @override
+  void initState() {
+    super.initState();
+    _pop = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 380),
+      value: 1,
+    );
+    _popScale = TweenSequence<double>([
+      TweenSequenceItem(
+        tween: Tween(begin: 1.0, end: 1.16)
+            .chain(CurveTween(curve: Curves.easeOutCubic)),
+        weight: 38,
+      ),
+      TweenSequenceItem(
+        tween: Tween(begin: 1.16, end: 1.0)
+            .chain(CurveTween(curve: Curves.easeOutBack)),
+        weight: 62,
+      ),
+    ]).animate(_pop);
+  }
+
+  @override
+  void didUpdateWidget(covariant _YumiTabItem oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.selected && !oldWidget.selected) {
+      _pop.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _pop.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final duration = Motion.of(context, Motion.medium);
+    // dock 的交互动画固定用真实时长，不受系统「移除动画」开关影响。
+    const duration = Motion.medium;
+    final tab = widget.tab;
+    final selected = widget.selected;
     return Semantics(
       selected: selected,
       button: true,
       label: tab.label,
       child: PressableScale(
         haptic: true,
-        scale: 0.94,
+        scale: 0.9,
         child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(23),
-          splashColor: colors.onSurface.withValues(alpha: 0.06),
-          highlightColor: Colors.transparent,
-          child: AnimatedContainer(
-            duration: duration,
-            curve: Motion.standard,
-            padding: const EdgeInsets.symmetric(vertical: 7),
-            decoration: BoxDecoration(
-              color: selected ? colors.primaryContainer : Colors.transparent,
-              borderRadius: BorderRadius.circular(23),
-              boxShadow: selected
-                  ? [
-                      BoxShadow(
-                        color: colors.primary.withValues(alpha: 0.22),
-                        offset: const Offset(0, 6),
-                        blurRadius: 14,
-                        spreadRadius: -4,
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: widget.onTap,
+            borderRadius: BorderRadius.circular(23),
+            splashFactory: InkSparkle.splashFactory,
+            splashColor: colors.onSurface.withValues(alpha: 0.12),
+            highlightColor: colors.onSurface.withValues(alpha: 0.06),
+            child: AnimatedContainer(
+              duration: duration,
+              curve: Motion.standard,
+              padding: const EdgeInsets.symmetric(vertical: 7),
+              decoration: BoxDecoration(
+                color: selected ? colors.primaryContainer : Colors.transparent,
+                borderRadius: BorderRadius.circular(23),
+                boxShadow: selected
+                    ? [
+                        BoxShadow(
+                          color: colors.primary.withValues(alpha: 0.24),
+                          offset: const Offset(0, 6),
+                          blurRadius: 14,
+                          spreadRadius: -4,
+                        ),
+                      ]
+                    : null,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AnimatedBuilder(
+                    animation: _pop,
+                    builder: (context, child) => Transform.scale(
+                      scale: _popScale.value,
+                      child: child,
+                    ),
+                    child: AnimatedScale(
+                      scale: selected ? 1.08 : 1.0,
+                      duration: duration,
+                      curve: Motion.enter,
+                      child: IconTheme(
+                        data: IconThemeData(
+                          size: 22,
+                          color: selected
+                              ? colors.onPrimaryContainer
+                              : colors.onSurfaceVariant,
+                        ),
+                        child: widget.icon,
                       ),
-                    ]
-                  : null,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AnimatedScale(
-                  scale: selected ? 1.08 : 1.0,
-                  duration: duration,
-                  curve: Motion.enter,
-                  child: IconTheme(
-                    data: IconThemeData(
-                      size: 22,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    tab.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      height: 1.15,
+                      fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
                       color: selected
                           ? colors.onPrimaryContainer
                           : colors.onSurfaceVariant,
                     ),
-                    child: icon,
                   ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  tab.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    height: 1.15,
-                    fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                    color: selected
-                        ? colors.onPrimaryContainer
-                        : colors.onSurfaceVariant,
+                  const SizedBox(height: 3),
+                  AnimatedContainer(
+                    duration: duration,
+                    curve: Motion.enter,
+                    width: selected ? 16 : 4,
+                    height: 3,
+                    decoration: BoxDecoration(
+                      color: selected ? colors.tertiary : Colors.transparent,
+                      borderRadius: BorderRadius.circular(99),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
-      ),
       ),
     );
   }

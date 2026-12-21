@@ -98,100 +98,125 @@ class _BarContent extends StatelessWidget {
           children: [
             _ProgressStripe(session: session),
             PressableScale(
-              scale: 0.99,
+              scale: 0.975,
+              haptic: true,
               child: InkWell(
-              onTap: onRestore,
-              child: SizedBox(
-                height: 60,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
-                  child: Row(
-                    children: [
-                      SizedBox(
-                        width: 34,
-                        height: 46,
-                        child: DramaCover(
-                          drama: drama,
-                          radius: 6,
-                          details: false,
-                          decodeWidth: 120,
+                splashColor: colors.primary.withValues(alpha: 0.10),
+                highlightColor: colors.primary.withValues(alpha: 0.05),
+                onTap: onRestore,
+                child: SizedBox(
+                  height: 60,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: 34,
+                          height: 46,
+                          child: DramaCover(
+                            drama: drama,
+                            radius: 6,
+                            details: false,
+                            decodeWidth: 120,
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 2,
-                          children: [
-                            Text(
-                              drama.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: text.titleSmall?.copyWith(
-                                fontWeight: FontWeight.w600,
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: 2,
+                            children: [
+                              Text(
+                                drama.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: text.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
-                            ),
-                            Text(
-                              _subtitle(),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: text.bodySmall?.copyWith(
-                                color: session.error != null
-                                    ? colors.error
-                                    : colors.onSurfaceVariant,
+                              Text(
+                                _subtitle(),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: text.bodySmall?.copyWith(
+                                  color: session.error != null
+                                      ? colors.error
+                                      : colors.onSurfaceVariant,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 4),
-                      StreamBuilder<bool>(
-                        stream: session.player.stream.playing,
-                        initialData: session.player.state.playing,
-                        builder: (context, snapshot) {
-                          final active =
-                              !session.paused &&
-                              (session.loading ||
-                                  (snapshot.data ??
-                                      session.player.state.playing));
-                          return IconButton(
-                            tooltip: session.error != null
-                                ? tr('重试')
+                        const SizedBox(width: 4),
+                        StreamBuilder<bool>(
+                          stream: session.player.stream.playing,
+                          initialData: session.player.state.playing,
+                          builder: (context, snapshot) {
+                            final active =
+                                !session.paused &&
+                                (session.loading ||
+                                    (snapshot.data ??
+                                        session.player.state.playing));
+                            final icon = session.error != null
+                                ? Icons.refresh_rounded
                                 : active
-                                ? tr('暂停')
-                                : tr('播放'),
-                            onPressed: session.error != null
-                                ? () => unawaited(session.retry())
-                                : active
-                                ? session.pause
-                                : () => session.setPlaying(true),
-                            icon: Icon(
-                              session.error != null
-                                  ? Icons.refresh_rounded
-                                  : active
-                                  ? Icons.pause_rounded
-                                  : Icons.play_arrow_rounded,
-                            ),
-                          );
-                        },
-                      ),
-                      if (session.hasNext)
-                        IconButton(
-                          tooltip: tr('下一集'),
-                          onPressed: () => unawaited(session.next()),
-                          icon: const Icon(Icons.skip_next_rounded),
+                                    ? Icons.pause_rounded
+                                    : Icons.play_arrow_rounded;
+                            return PressableScale(
+                              scale: 0.82,
+                              haptic: true,
+                              child: IconButton(
+                                tooltip: session.error != null
+                                    ? tr('重试')
+                                    : active
+                                        ? tr('暂停')
+                                        : tr('播放'),
+                                onPressed: session.error != null
+                                    ? () => unawaited(session.retry())
+                                    : active
+                                        ? session.pause
+                                        : () => session.setPlaying(true),
+                                icon: AnimatedSwitcher(
+                                  duration: const Duration(milliseconds: 180),
+                                  transitionBuilder: (child, animation) =>
+                                      ScaleTransition(
+                                    scale: animation,
+                                    child: FadeTransition(
+                                      opacity: animation,
+                                      child: child,
+                                    ),
+                                  ),
+                                  child: Icon(icon, key: ValueKey(icon)),
+                                ),
+                              ),
+                            );
+                          },
                         ),
-                      IconButton(
-                        tooltip: tr('停止播放'),
-                        onPressed: onClose,
-                        icon: const Icon(Icons.close_rounded),
-                      ),
-                    ],
+                        if (session.hasNext)
+                          PressableScale(
+                            scale: 0.82,
+                            haptic: true,
+                            child: IconButton(
+                              tooltip: tr('下一集'),
+                              onPressed: () => unawaited(session.next()),
+                              icon: const Icon(Icons.skip_next_rounded),
+                            ),
+                          ),
+                        PressableScale(
+                          scale: 0.82,
+                          haptic: true,
+                          child: IconButton(
+                            tooltip: tr('停止播放'),
+                            onPressed: onClose,
+                            icon: const Icon(Icons.close_rounded),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
             ),
           ],
         ),

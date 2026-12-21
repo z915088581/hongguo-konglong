@@ -230,18 +230,36 @@ class _AccountPageState extends State<AccountPage> {
           ),
         if (_message case final msg?)
           Container(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
             decoration: BoxDecoration(
-              color: (_messageOk ? colors.primaryContainer : colors.errorContainer)
-                  .withValues(alpha: 0.5),
+              color: _messageOk ? colors.primaryContainer : colors.errorContainer,
               borderRadius: BorderRadius.circular(14),
             ),
-            child: Text(
-              msg,
-              style: TextStyle(
-                color: _messageOk ? colors.onPrimaryContainer : colors.onErrorContainer,
-                fontSize: 13.5,
-              ),
+            child: Row(
+              spacing: 8,
+              children: [
+                Icon(
+                  _messageOk
+                      ? Icons.check_circle_rounded
+                      : Icons.error_rounded,
+                  size: 18,
+                  color: _messageOk
+                      ? colors.onPrimaryContainer
+                      : colors.onErrorContainer,
+                ),
+                Expanded(
+                  child: Text(
+                    msg,
+                    style: TextStyle(
+                      color: _messageOk
+                          ? colors.onPrimaryContainer
+                          : colors.onErrorContainer,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         FocusRing(
@@ -255,10 +273,13 @@ class _AccountPageState extends State<AccountPage> {
               shape: const StadiumBorder(),
             ),
             child: _busy
-                ? const SizedBox(
+                ? SizedBox(
                     width: 20,
                     height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: colors.onPrimary,
+                    ),
                   )
                 : Text(
                     _mode == _Mode.login

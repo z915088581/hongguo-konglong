@@ -175,12 +175,18 @@ class CloudSyncController extends ChangeNotifier {
       DiaryService.add('[云同步] 拉取云端失败：$error');
       rethrow;
     }
-    if (!remoteRes.isOk || remoteRes.snapshot == null) {
-      throw StateError(remoteRes.message.isEmpty ? '拉取云端快照失败' : remoteRes.message);
+    if (!remoteRes.isOk) {
+      throw StateError(
+        remoteRes.message.isEmpty ? '拉取云端快照失败' : remoteRes.message,
+      );
     }
     if (epoch != store.profileEpoch) return;
 
-    final remote = SyncSnapshot.decode(jsonEncode(remoteRes.snapshot));
+    // 统一账号桶可能只有 YUMI Music 的数据（尚无短剧子快照），
+    // 这时按远端为空合并，随后把本机数据打包进 duanju 子键上传。
+    final remote = remoteRes.snapshot == null
+        ? SyncSnapshot.empty()
+        : SyncSnapshot.decode(jsonEncode(remoteRes.snapshot));
     final merged = mergeSyncSnapshots(local, remote);
 
     var uploaded = false;
