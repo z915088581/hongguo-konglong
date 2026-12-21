@@ -7,6 +7,8 @@ import '../../cloud/cloud_accounts.dart';
 import '../../local_store.dart';
 import '../widgets/focus_ring.dart';
 import '../widgets/page_header.dart';
+import '../theme/app_theme.dart';
+import '../theme/yumi.dart';
 
 class AccountPage extends StatefulWidget {
   const AccountPage({super.key, required this.store});
@@ -154,11 +156,31 @@ class _AccountPageState extends State<AccountPage> {
   }
 
   Widget _form(ColorScheme colors) {
-    return Column(
+    return YumiCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 14,
       children: [
         SegmentedButton<_Mode>(
+          style: ButtonStyle(
+            backgroundColor: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.selected)
+                  ? colors.primary
+                  : colors.surfaceContainerHigh,
+            ),
+            foregroundColor: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.selected)
+                  ? colors.onPrimary
+                  : colors.onSurfaceVariant,
+            ),
+            side: WidgetStatePropertyAll(
+              BorderSide(color: colors.outlineVariant, width: 1.2),
+            ),
+            textStyle: const WidgetStatePropertyAll(
+              TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+            ),
+          ),
           segments: const [
             ButtonSegment(value: _Mode.login, label: Text('登录')),
             ButtonSegment(value: _Mode.register, label: Text('注册')),
@@ -222,19 +244,31 @@ class _AccountPageState extends State<AccountPage> {
               ),
             ),
           ),
-        FilledButton(
-          onPressed: _busy ? null : _submit,
-          child: _busy
-              ? const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : Text(_mode == _Mode.login
-                  ? '登录'
-                  : _Mode.register == _mode
-                      ? '注册并登录'
-                      : '重置密码'),
+        FocusRing(
+          radius: Yumi.pill,
+          child: FilledButton(
+            onPressed: _busy ? null : _submit,
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(52),
+              backgroundColor: colors.primary,
+              foregroundColor: colors.onPrimary,
+              shape: const StadiumBorder(),
+            ),
+            child: _busy
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Text(
+                    _mode == _Mode.login
+                        ? '立即登录'
+                        : _Mode.register == _mode
+                            ? '注册并登录'
+                            : '重置密码',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+          ),
         ),
         if (_mode == _Mode.recover)
           Text(
@@ -242,6 +276,7 @@ class _AccountPageState extends State<AccountPage> {
             style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
           ),
       ],
+      ),
     );
   }
 
@@ -255,7 +290,7 @@ class _AccountPageState extends State<AccountPage> {
         Container(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(26),
-            border: Border.all(color: colors.outlineVariant, width: 1.6),
+            border: Border.all(color: colors.outlineVariant, width: 1.2),
             color: colors.surfaceContainer,
           ),
           padding: const EdgeInsets.all(18),
@@ -280,8 +315,9 @@ class _AccountPageState extends State<AccountPage> {
                     Text(
                       session.nick ?? '未命名',
                       style: const TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w900,
+                        fontFamily: 'serif',
+                        fontSize: 23,
+                        fontWeight: FontWeight.w700,
                         height: 1.15,
                       ),
                     ),
@@ -367,7 +403,15 @@ class _AccountPageState extends State<AccountPage> {
                   .withValues(alpha: 0.5),
               borderRadius: BorderRadius.circular(14),
             ),
-            child: Text(msg, style: TextStyle(fontSize: 13.5)),
+            child: Text(
+              msg,
+              style: TextStyle(
+                fontSize: 13.5,
+                color: _messageOk
+                    ? colors.onPrimaryContainer
+                    : colors.onErrorContainer,
+              ),
+            ),
           ),
       ],
     );

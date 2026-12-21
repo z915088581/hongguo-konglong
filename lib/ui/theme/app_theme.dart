@@ -5,35 +5,44 @@ import 'package:flutter/services.dart';
 
 import 'motion.dart';
 
+/// YUMI MUSIC 高质版色板：暖奶油纸张底 + 深森林绿墨色 + 苔绿主色 + 柠檬绿点缀。
 abstract final class Yumi {
-  static const ink = Color(0xFF1B3A2F);
-  static const inkSoft = Color(0xFF5B7568);
-  static const mint = Color(0xFF7BD8AC);
-  static const mintDeep = Color(0xFF2F8C64);
-  static const mintDark = Color(0xFF1D6647);
-  static const mintPale = Color(0xFFE6F8EE);
-  static const mist = Color(0xFFEFF9F3);
-  static const mistDeep = Color(0xFFE4F5EA);
-  static const paper = Color(0xFFFFFCFE);
-  static const yellow = Color(0xFFFFD96B);
-  static const yellowDeep = Color(0xFFF2B32E);
-  static const pink = Color(0xFFFFC4D0);
-  static const coral = Color(0xFFFF8B6B);
-  static const sky = Color(0xFFBEE6FF);
-  static const line = Color(0xFFE2ECDF);
+  static const ink = Color(0xFF1F2B21);
+  static const inkSoft = Color(0xFF6A7262);
+  static const moss = Color(0xFF2F5137);
+  static const mossDeep = Color(0xFF24422C);
+  static const teal = Color(0xFF2F7468);
+  static const lime = Color(0xFFE6FF66);
+  static const limeDeep = Color(0xFFC9E458);
+  static const cream = Color(0xFFF3F0E4);
+  static const pearl = Color(0xFFFBF8EF);
 
-  static const inkDark = Color(0xFFF0F8F2);
-  static const night = Color(0xFF10201A);
-  static const nightSurface = Color(0xFF182B22);
-  static const nightHigh = Color(0xFF21382C);
-  static const nightLine = Color(0xFF2E4739);
+  static const mint = Color(0xFF9BD9BC);
+  static const mintDeep = Color(0xFF2F7468);
+  static const mintDark = Color(0xFF1E3A2C);
+  static const mintPale = Color(0xFFE7EBD9);
+  static const mist = Color(0xFFF3F0E4);
+  static const mistDeep = Color(0xFFE9E5D6);
+  static const paper = Color(0xFFFBF8EF);
+  static const yellow = Color(0xFFE6FF66);
+  static const yellowDeep = Color(0xFFD4EF52);
+  static const pink = Color(0xFFF4D9C8);
+  static const coral = Color(0xFFE7A27E);
+  static const sky = Color(0xFFCFE6DC);
+  static const line = Color(0xFFDADCCD);
+
+  static const inkDark = Color(0xFFF4F1E4);
+  static const night = Color(0xFF121A14);
+  static const nightSurface = Color(0xFF1B261E);
+  static const nightHigh = Color(0xFF26362A);
+  static const nightLine = Color(0xFF36483A);
 
   static const radius = 26.0;
   static const radiusSmall = 18.0;
   static const pill = 999.0;
 
   static Color accent(Brightness brightness) =>
-      brightness == Brightness.dark ? mint : mintDeep;
+      brightness == Brightness.dark ? lime : moss;
 }
 
 abstract final class AppTheme {
@@ -52,6 +61,29 @@ abstract final class AppTheme {
       ];
     }
     return const ['Noto Sans CJK SC', 'Noto Sans SC'];
+  }
+
+  /// 高质版衬线标题字体（中文宋体 / 英文 Serif）。
+  static List<String> get serifFontFallback {
+    if (Platform.isWindows) {
+      return const ['SimSun', 'NSimSun', 'Songti SC', 'Noto Serif CJK SC'];
+    }
+    if (Platform.isIOS || Platform.isMacOS) {
+      return const ['Songti SC', 'STSong', 'Noto Serif CJK SC'];
+    }
+    if (Platform.isLinux) {
+      return const [
+        'Noto Serif CJK SC',
+        'Source Han Serif SC',
+        'AR PL UMing CN',
+      ];
+    }
+    return const [
+      'Noto Serif CJK SC',
+      'Noto Serif SC',
+      'Source Han Serif SC',
+      'serif',
+    ];
   }
 
   static ThemeMode mode(String preference) => switch (preference) {
@@ -78,67 +110,64 @@ abstract final class AppTheme {
 
   static ColorScheme scheme(Color seed, Brightness brightness, bool pureBlack) {
     final light = brightness == Brightness.light;
-    final accent = ColorScheme.fromSeed(
-      seedColor: seed,
-      brightness: brightness,
-      dynamicSchemeVariant: DynamicSchemeVariant.fidelity,
-    ).primary;
     final surface = light
-        ? Yumi.mist
+        ? Yumi.cream
         : pureBlack
         ? Colors.black
         : Yumi.night;
     return ColorScheme(
       brightness: brightness,
-      primary: light ? Yumi.mintDeep : Yumi.mint,
-      onPrimary: light ? Colors.white : Yumi.ink,
-      primaryContainer: light ? Yumi.mintPale : const Color(0xFF22452F),
-      onPrimaryContainer: light ? Yumi.mintDark : Yumi.mintPale,
-      secondary: accent,
-      onSecondary: light ? Colors.white : Yumi.ink,
-      secondaryContainer: light ? Yumi.mintPale : const Color(0xFF22452F),
-      onSecondaryContainer: light ? Yumi.mintDark : Yumi.mintPale,
-      tertiary: light ? Yumi.yellowDeep : Yumi.yellow,
+      primary: light ? Yumi.moss : Yumi.lime,
+      onPrimary: light ? Yumi.paper : Yumi.ink,
+      primaryContainer: light ? Yumi.moss : const Color(0xFF2C4534),
+      onPrimaryContainer: light ? const Color(0xFFF0EDDC) : const Color(0xFFEDF0DC),
+      secondary: light ? Yumi.teal : const Color(0xFF85CDBD),
+      onSecondary: light ? Colors.white : const Color(0xFF0B1F1A),
+      secondaryContainer: light ? const Color(0xFFE3E8D3) : const Color(0xFF203C34),
+      onSecondaryContainer: light ? Yumi.ink : const Color(0xFFDCEEE7),
+      tertiary: Yumi.lime,
       onTertiary: Yumi.ink,
-      tertiaryContainer: Yumi.yellow.withValues(alpha: light ? 0.55 : 0.24),
-      onTertiaryContainer: light ? Yumi.ink : Yumi.yellow,
-      error: const Color(0xFFE0554F),
+      tertiaryContainer: light
+          ? Yumi.lime.withValues(alpha: 0.55)
+          : const Color(0xFF3B4A1E),
+      onTertiaryContainer: light ? Yumi.ink : const Color(0xFFF0F7C8),
+      error: light ? const Color(0xFFB3442F) : const Color(0xFFE08A7B),
       onError: Colors.white,
-      errorContainer: const Color(0xFFFFE2DE),
-      onErrorContainer: const Color(0xFF7A1A12),
+      errorContainer: light ? const Color(0xFFF7DFD5) : const Color(0xFF4A201A),
+      onErrorContainer: light ? const Color(0xFF7A1A12) : const Color(0xFFFFDAD3),
       surface: surface,
       onSurface: light ? Yumi.ink : Yumi.inkDark,
-      onSurfaceVariant: light ? Yumi.inkSoft : const Color(0xFFA8C2B3),
+      onSurfaceVariant: light ? Yumi.inkSoft : const Color(0xFFACAFA0),
       surfaceContainerLowest: light
-          ? Colors.white
+          ? const Color(0xFFFFFDF7)
           : pureBlack
           ? Colors.black
-          : const Color(0xFF0B1712),
+          : const Color(0xFF0E1610),
       surfaceContainerLow: light
-          ? Colors.white
+          ? const Color(0xFFFDFBF3)
           : pureBlack
           ? const Color(0xFF080808)
-          : const Color(0xFF14241D),
+          : const Color(0xFF141E17),
       surfaceContainer: light
-          ? Colors.white
+          ? Yumi.pearl
           : pureBlack
           ? const Color(0xFF0F0F0F)
           : Yumi.nightSurface,
       surfaceContainerHigh: light
-          ? Colors.white
+          ? const Color(0xFFF8F4E8)
           : pureBlack
           ? const Color(0xFF171717)
           : Yumi.nightHigh,
       surfaceContainerHighest: light
-          ? Yumi.mistDeep
+          ? const Color(0xFFEAE5D4)
           : pureBlack
           ? const Color(0xFF222222)
-          : const Color(0xFF2A4536),
-      outline: light ? const Color(0xFFA9CBB7) : const Color(0xFF3F5B4B),
+          : const Color(0xFF2D4032),
+      outline: light ? const Color(0xFFABB39E) : const Color(0xFF4D5F4E),
       outlineVariant: light ? Yumi.line : Yumi.nightLine,
-      inverseSurface: light ? Yumi.ink : Yumi.paper,
+      inverseSurface: light ? Yumi.moss : Yumi.inkDark,
       onInverseSurface: light ? Yumi.paper : Yumi.ink,
-      inversePrimary: Yumi.mint,
+      inversePrimary: Yumi.lime,
       shadow: Colors.transparent,
       scrim: Yumi.ink,
       surfaceTint: Colors.transparent,
@@ -158,49 +187,57 @@ abstract final class AppTheme {
       brightness: brightness,
       colorScheme: colors,
       fontFamilyFallback: cjkFontFallback,
-      scaffoldBackgroundColor: colors.surface,
+      scaffoldBackgroundColor: Colors.transparent,
+    );
+    final serif = base.textTheme.bodyMedium?.copyWith(
+      fontFamily: 'serif',
+      fontFamilyFallback: serifFontFallback,
     );
     final text = base.textTheme
         .apply(bodyColor: colors.onSurface, displayColor: colors.onSurface)
         .copyWith(
           displayLarge: TextStyle(
-            fontSize: 44,
-            fontWeight: FontWeight.w900,
-            height: 1.1,
-            letterSpacing: -1.2,
-            color: colors.onSurface,
-          ),
-          displayMedium: TextStyle(
-            fontSize: 36,
-            fontWeight: FontWeight.w900,
-            height: 1.12,
-            letterSpacing: -1,
-            color: colors.onSurface,
-          ),
-          headlineLarge: TextStyle(
-            fontSize: 32,
-            fontWeight: FontWeight.w900,
-            height: 1.15,
+            fontFamily: 'serif',
+            fontFamilyFallback: serifFontFallback,
+            fontSize: 46,
+            fontWeight: FontWeight.w700,
+            height: 1.08,
             letterSpacing: -0.8,
             color: colors.onSurface,
           ),
-          headlineMedium: TextStyle(
-            fontSize: 26,
-            fontWeight: FontWeight.w900,
-            height: 1.2,
+          displayMedium: TextStyle(
+            fontFamily: 'serif',
+            fontFamilyFallback: serifFontFallback,
+            fontSize: 38,
+            fontWeight: FontWeight.w700,
+            height: 1.1,
             letterSpacing: -0.6,
             color: colors.onSurface,
           ),
-          headlineSmall: TextStyle(
-            fontSize: 22,
-            fontWeight: FontWeight.w800,
-            height: 1.25,
-            letterSpacing: -0.3,
+          headlineLarge: serif?.copyWith(
+            fontSize: 34,
+            fontWeight: FontWeight.w700,
+            height: 1.14,
+            letterSpacing: -0.4,
             color: colors.onSurface,
           ),
-          titleLarge: TextStyle(
-            fontSize: 19,
-            fontWeight: FontWeight.w800,
+          headlineMedium: serif?.copyWith(
+            fontSize: 28,
+            fontWeight: FontWeight.w700,
+            height: 1.18,
+            letterSpacing: -0.2,
+            color: colors.onSurface,
+          ),
+          headlineSmall: serif?.copyWith(
+            fontSize: 23,
+            fontWeight: FontWeight.w700,
+            height: 1.24,
+            letterSpacing: 0,
+            color: colors.onSurface,
+          ),
+          titleLarge: serif?.copyWith(
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
             height: 1.3,
             color: colors.onSurface,
           ),
@@ -265,7 +302,7 @@ abstract final class AppTheme {
         space: 1,
       ),
       appBarTheme: AppBarTheme(
-        backgroundColor: colors.surface,
+        backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         foregroundColor: colors.onSurface,
         elevation: 0,
@@ -460,14 +497,14 @@ abstract final class AppTheme {
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
         color: colors.primary,
-        linearTrackColor: colors.primaryContainer,
-        circularTrackColor: colors.primaryContainer,
+        linearTrackColor: colors.outlineVariant,
+        circularTrackColor: colors.outlineVariant,
         linearMinHeight: 6,
         borderRadius: BorderRadius.circular(Yumi.pill),
       ),
       sliderTheme: base.sliderTheme.copyWith(
         activeTrackColor: colors.primary,
-        inactiveTrackColor: colors.primaryContainer,
+        inactiveTrackColor: colors.outlineVariant,
         thumbColor: colors.primary,
         overlayColor: colors.primary.withValues(alpha: 0.12),
         trackHeight: 6,

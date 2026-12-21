@@ -61,7 +61,7 @@ class StatusView extends StatelessWidget {
                         icon,
                         key: const ValueKey(false),
                         size: 42,
-                        color: theme.colorScheme.primary,
+                        color: theme.colorScheme.onPrimaryContainer,
                       ),
                     ),
             ),

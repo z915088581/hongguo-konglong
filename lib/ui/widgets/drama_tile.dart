@@ -8,9 +8,10 @@ import '../theme/motion.dart';
 import 'cover_image.dart';
 import 'focus_ring.dart';
 import 'motion/motion_widgets.dart';
+import 'motion/pressable.dart';
 import 'translated_text.dart';
 
-const _coverRadius = 18.0;
+const _coverRadius = 20.0;
 
 class _PosterButton extends StatefulWidget {
   const _PosterButton({
@@ -111,10 +112,11 @@ class _PosterButtonState extends State<_PosterButton> {
                     : [
                         BoxShadow(
                           color: const Color(
-                            0xFF1B3A2F,
-                          ).withValues(alpha: 0.10),
-                          offset: const Offset(0, 4),
-                          blurRadius: 0,
+                            0xFF1F2B21,
+                          ).withValues(alpha: 0.16),
+                          offset: const Offset(0, 10),
+                          blurRadius: 22,
+                          spreadRadius: -8,
                         ),
                       ],
               ),
@@ -125,7 +127,12 @@ class _PosterButtonState extends State<_PosterButton> {
         ],
       ),
     );
-    Widget content = button;
+    Widget content = PressableScale(
+      haptic: widget.onMore == null,
+      scale: 0.965,
+      enabled: !television,
+      child: button,
+    );
     if (television) {
       content = AnimatedScale(
         scale: visible ? 1.06 : 1,
@@ -443,7 +450,7 @@ class ProgressPoster extends StatelessWidget {
                   child: LinearProgressIndicator(
                     value: progress.clamp(0.0, 1.0),
                     minHeight: television ? 4 : 3,
-                    color: colors.primaryFixedDim,
+                    color: colors.tertiary,
                     backgroundColor: Colors.white.withValues(alpha: 0.3),
                     borderRadius: BorderRadius.zero,
                     stopIndicatorColor: Colors.transparent,

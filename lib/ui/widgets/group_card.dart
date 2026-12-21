@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'focus_ring.dart';
+import 'motion/pressable.dart';
 
 class GroupCard extends StatelessWidget {
   const GroupCard({super.key, required this.children});
@@ -14,14 +15,20 @@ class GroupCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: colors.surfaceContainer,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: colors.outlineVariant, width: 1.6),
+        border: Border.all(color: colors.outlineVariant, width: 1.2),
         boxShadow: dark
             ? null
             : [
                 BoxShadow(
-                  color: const Color(0xFF1B3A2F).withValues(alpha: 0.06),
-                  offset: const Offset(0, 3),
-                  blurRadius: 0,
+                  color: const Color(0xFF2F5137).withValues(alpha: 0.08),
+                  offset: const Offset(0, 12),
+                  blurRadius: 26,
+                  spreadRadius: -12,
+                ),
+                BoxShadow(
+                  color: const Color(0xFF1F2B21).withValues(alpha: 0.04),
+                  offset: const Offset(0, 2),
+                  blurRadius: 4,
                 ),
               ],
       ),
@@ -54,50 +61,55 @@ class SettingsTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return TileFocus(
-      builder: (focusNode) => ListTile(
-        focusNode: focusNode,
-        minTileHeight: subtitle == null ? 60 : 72,
-        contentPadding: const EdgeInsets.fromLTRB(16, 4, 12, 4),
-        horizontalTitleGap: 14,
-        leading: icon == null
-            ? null
-            : Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: colors.primaryContainer,
-                  borderRadius: BorderRadius.circular(14),
+      builder: (focusNode) => PressableScale(
+        haptic: onTap != null,
+        scale: 0.985,
+        enabled: onTap != null && enabled,
+        child: ListTile(
+          focusNode: focusNode,
+          minTileHeight: subtitle == null ? 60 : 72,
+          contentPadding: const EdgeInsets.fromLTRB(16, 4, 12, 4),
+          horizontalTitleGap: 14,
+          leading: icon == null
+              ? null
+              : Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: colors.secondaryContainer,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(icon, size: 21, color: colors.primary),
                 ),
-                child: Icon(icon, size: 21, color: colors.primary),
-              ),
-        title: Text(
-          title,
-          style: const TextStyle(fontWeight: FontWeight.w700),
+          title: Text(
+            title,
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+          subtitle: subtitle == null ? null : Text(subtitle!),
+          trailing:
+              trailing ??
+              (value == null && onTap == null
+                  ? null
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 4,
+                      children: [
+                        if (value case final value?)
+                          Text(
+                            value,
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(color: colors.onSurfaceVariant),
+                          ),
+                        if (onTap != null)
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            color: colors.onSurfaceVariant,
+                          ),
+                      ],
+                    )),
+          onTap: onTap,
+          enabled: enabled,
         ),
-        subtitle: subtitle == null ? null : Text(subtitle!),
-        trailing:
-            trailing ??
-            (value == null && onTap == null
-                ? null
-                : Row(
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: 4,
-                    children: [
-                      if (value case final value?)
-                        Text(
-                          value,
-                          style: Theme.of(context).textTheme.bodyMedium
-                              ?.copyWith(color: colors.onSurfaceVariant),
-                        ),
-                      if (onTap != null)
-                        Icon(
-                          Icons.chevron_right_rounded,
-                          color: colors.onSurfaceVariant,
-                        ),
-                    ],
-                  )),
-        onTap: onTap,
-        enabled: enabled,
       ),
     );
   }

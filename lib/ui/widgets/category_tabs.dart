@@ -217,17 +217,27 @@ class _TabChip extends StatelessWidget {
                 borderRadius: BorderRadius.circular(Yumi.pill),
                 border: Border.all(
                   color: selected
-                      ? colors.primary.withValues(alpha: 0.35)
+                      ? colors.tertiary.withValues(alpha: 0.35)
                       : colors.outlineVariant,
-                  width: 1.5,
+                  width: 1.2,
                 ),
-                boxShadow: selected || dark
+                boxShadow: dark
                     ? null
+                    : selected
+                    ? [
+                        BoxShadow(
+                          color: colors.primary.withValues(alpha: 0.24),
+                          offset: const Offset(0, 6),
+                          blurRadius: 14,
+                          spreadRadius: -4,
+                        ),
+                      ]
                     : [
                         BoxShadow(
-                          color: Yumi.ink.withValues(alpha: 0.05),
-                          offset: const Offset(0, 2),
-                          blurRadius: 0,
+                          color: Yumi.moss.withValues(alpha: 0.06),
+                          offset: const Offset(0, 3),
+                          blurRadius: 8,
+                          spreadRadius: -2,
                         ),
                       ],
               ),

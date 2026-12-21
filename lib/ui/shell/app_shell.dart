@@ -24,6 +24,7 @@ import '../theme/yumi.dart';
 import '../theme/motion.dart';
 import '../widgets/focus_ring.dart';
 import '../widgets/motion/motion_widgets.dart';
+import '../widgets/motion/pressable.dart';
 import '../widgets/source_bar.dart';
 
 enum AppTab {
@@ -630,15 +631,21 @@ class _YumiTabBar extends StatelessWidget {
         padding: const EdgeInsets.all(7),
         decoration: BoxDecoration(
           color: colors.surfaceContainer,
-          borderRadius: BorderRadius.circular(28),
-          border: Border.all(color: colors.outlineVariant, width: 1.6),
+          borderRadius: BorderRadius.circular(30),
+          border: Border.all(color: colors.outlineVariant, width: 1.2),
           boxShadow: dark
               ? null
               : [
                   BoxShadow(
-                    color: Yumi.ink.withValues(alpha: 0.10),
-                    offset: const Offset(0, 4),
-                    blurRadius: 0,
+                    color: Yumi.moss.withValues(alpha: 0.14),
+                    offset: const Offset(0, 14),
+                    blurRadius: 30,
+                    spreadRadius: -8,
+                  ),
+                  BoxShadow(
+                    color: Yumi.ink.withValues(alpha: 0.05),
+                    offset: const Offset(0, 2),
+                    blurRadius: 4,
                   ),
                 ],
         ),
@@ -685,30 +692,50 @@ class _YumiTabItem extends StatelessWidget {
       selected: selected,
       button: true,
       label: tab.label,
-      child: Material(
+      child: PressableScale(
+        haptic: true,
+        scale: 0.94,
+        child: Material(
         type: MaterialType.transparency,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(21),
+          borderRadius: BorderRadius.circular(23),
+          splashColor: colors.onSurface.withValues(alpha: 0.06),
+          highlightColor: Colors.transparent,
           child: AnimatedContainer(
             duration: duration,
             curve: Motion.standard,
             padding: const EdgeInsets.symmetric(vertical: 7),
             decoration: BoxDecoration(
               color: selected ? colors.primaryContainer : Colors.transparent,
-              borderRadius: BorderRadius.circular(21),
+              borderRadius: BorderRadius.circular(23),
+              boxShadow: selected
+                  ? [
+                      BoxShadow(
+                        color: colors.primary.withValues(alpha: 0.22),
+                        offset: const Offset(0, 6),
+                        blurRadius: 14,
+                        spreadRadius: -4,
+                      ),
+                    ]
+                  : null,
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                IconTheme(
-                  data: IconThemeData(
-                    size: 22,
-                    color: selected
-                        ? colors.onPrimaryContainer
-                        : colors.onSurfaceVariant,
+                AnimatedScale(
+                  scale: selected ? 1.08 : 1.0,
+                  duration: duration,
+                  curve: Motion.enter,
+                  child: IconTheme(
+                    data: IconThemeData(
+                      size: 22,
+                      color: selected
+                          ? colors.onPrimaryContainer
+                          : colors.onSurfaceVariant,
+                    ),
+                    child: icon,
                   ),
-                  child: icon,
                 ),
                 const SizedBox(height: 3),
                 Text(
@@ -728,6 +755,7 @@ class _YumiTabItem extends StatelessWidget {
             ),
           ),
         ),
+      ),
       ),
     );
   }
@@ -768,8 +796,9 @@ class _SideBarState extends State<_SideBar> {
     final onToggle = widget.onToggle;
     final metrics = _sideMetrics(desktop: desktop, expanded: expanded);
     final colors = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Material(
-      color: colors.surfaceContainerLow,
+      color: (dark ? Yumi.nightSurface : Yumi.pearl).withValues(alpha: 0.78),
       child: SafeArea(
         right: false,
         child: DecoratedBox(
@@ -899,9 +928,9 @@ class _SideItem extends StatelessWidget {
           borderRadius: BorderRadius.circular(18),
           side: BorderSide(
             color: selected
-                ? colors.primary.withValues(alpha: 0.35)
+                ? colors.tertiary.withValues(alpha: 0.42)
                 : Colors.transparent,
-            width: 1.4,
+            width: 1.2,
           ),
         ),
         color: selected ? colors.primaryContainer : Colors.transparent,

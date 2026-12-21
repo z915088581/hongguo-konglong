@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../app_build.dart';
 import '../theme/app_theme.dart';
+import '../widgets/motion/pressable.dart';
 
 class YumiLogo extends StatelessWidget {
   const YumiLogo({super.key, this.size = 40, this.border = true});
@@ -26,9 +27,10 @@ class YumiLogo extends StatelessWidget {
             : null,
         boxShadow: [
           BoxShadow(
-            color: (dark ? Colors.black : Yumi.ink).withValues(alpha: 0.14),
-            offset: Offset(0, math.max(1, size / 18)),
-            blurRadius: 0,
+            color: (dark ? Colors.black : Yumi.ink).withValues(alpha: 0.16),
+            offset: Offset(0, math.max(1.5, size / 14)),
+            blurRadius: math.max(6, size / 4),
+            spreadRadius: -size * 0.06,
           ),
         ],
       ),
@@ -61,8 +63,9 @@ class YumiWordmark extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
             fontFamily: 'serif',
+            fontFamilyFallback: AppTheme.serifFontFallback,
             fontSize: size,
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w800,
             height: 1.15,
             letterSpacing: 0.6,
             color: colors.onSurface,
@@ -134,14 +137,20 @@ class YumiCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(radius),
         border: Border.all(
           color: border ?? colors.outlineVariant,
-          width: 1.6,
+          width: 1.2,
         ),
         boxShadow: shadow && !dark
             ? [
                 BoxShadow(
-                  color: Yumi.ink.withValues(alpha: 0.07),
-                  offset: const Offset(0, 4),
-                  blurRadius: 0,
+                  color: Yumi.moss.withValues(alpha: 0.08),
+                  offset: const Offset(0, 12),
+                  blurRadius: 28,
+                  spreadRadius: -10,
+                ),
+                BoxShadow(
+                  color: Yumi.ink.withValues(alpha: 0.04),
+                  offset: const Offset(0, 2),
+                  blurRadius: 4,
                 ),
               ]
             : null,
@@ -149,12 +158,17 @@ class YumiCard extends StatelessWidget {
       child: child,
     );
     if (onTap == null) return content;
-    return Material(
-      type: MaterialType.transparency,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(radius),
-        child: content,
+    return PressableScale(
+      haptic: true,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(radius),
+          splashColor: colors.primary.withValues(alpha: 0.08),
+          highlightColor: colors.primary.withValues(alpha: 0.04),
+          child: content,
+        ),
       ),
     );
   }
@@ -183,11 +197,13 @@ class YumiStickerButton extends StatelessWidget {
       width: size,
       height: size,
       child: Material(
-        color: filled ? colors.primaryContainer : colors.surfaceContainer,
+        color: filled ? colors.primary : colors.surfaceContainer,
         shape: CircleBorder(
           side: BorderSide(
-            color: filled ? colors.primary.withValues(alpha: 0.4) : colors.outlineVariant,
-            width: 1.5,
+            color: filled
+                ? colors.primary.withValues(alpha: 0.9)
+                : colors.outlineVariant,
+            width: 1.2,
           ),
         ),
         clipBehavior: Clip.antiAlias,
@@ -195,11 +211,16 @@ class YumiStickerButton extends StatelessWidget {
           onTap: onPressed,
           child: Icon(
             icon,
-            size: size * 0.46,
-            color: filled ? colors.primary : colors.onSurface,
+            size: size * 0.44,
+            color: filled ? colors.onPrimary : colors.onSurface,
           ),
         ),
       ),
+    );
+    final pressable = PressableScale(
+      haptic: true,
+      enabled: onPressed != null,
+      child: button,
     );
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -208,13 +229,16 @@ class YumiStickerButton extends StatelessWidget {
             ? null
             : [
                 BoxShadow(
-                  color: Yumi.ink.withValues(alpha: 0.10),
-                  offset: const Offset(0, 3),
-                  blurRadius: 0,
+                  color: Yumi.moss.withValues(alpha: 0.14),
+                  offset: const Offset(0, 6),
+                  blurRadius: 16,
+                  spreadRadius: -4,
                 ),
               ],
       ),
-      child: tooltip == null ? button : Tooltip(message: tooltip, child: button),
+      child: tooltip == null
+          ? pressable
+          : Tooltip(message: tooltip, child: pressable),
     );
   }
 }
@@ -378,19 +402,24 @@ class YumiSearchPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final light = !dark;
     final field = Container(
-      height: 52,
+      height: 54,
       decoration: BoxDecoration(
-        color: colors.surfaceContainer,
+        color: light ? Yumi.pearl : colors.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(Yumi.pill),
-        border: Border.all(color: colors.outlineVariant, width: 1.6),
+        border: Border.all(
+          color: colors.outline.withValues(alpha: light ? 0.55 : 0.7),
+          width: 1.2,
+        ),
         boxShadow: dark
             ? null
             : [
                 BoxShadow(
-                  color: Yumi.ink.withValues(alpha: 0.06),
-                  offset: const Offset(0, 3),
-                  blurRadius: 0,
+                  color: Yumi.moss.withValues(alpha: 0.07),
+                  offset: const Offset(0, 8),
+                  blurRadius: 22,
+                  spreadRadius: -8,
                 ),
               ],
       ),
@@ -398,16 +427,16 @@ class YumiSearchPill extends StatelessWidget {
         children: [
           const SizedBox(width: 8),
           Container(
-            width: 36,
-            height: 36,
-            decoration: const BoxDecoration(
-              color: Yumi.mintPale,
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: colors.primary,
               shape: BoxShape.circle,
             ),
-            child: const Icon(
+            child: Icon(
               Icons.search_rounded,
               size: 19,
-              color: Yumi.mintDark,
+              color: colors.onPrimary,
             ),
           ),
           const SizedBox(width: 10),
@@ -449,7 +478,7 @@ class YumiSearchPill extends StatelessWidget {
         ],
       ),
     );
-    return field;
+    return onTap == null ? field : PressableScale(haptic: true, child: field);
   }
 }
 

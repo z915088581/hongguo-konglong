@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../app_language.dart';
 import '../app_scope.dart';
 import '../theme/yumi.dart';
+import 'motion/pressable.dart';
 import 'search_field.dart';
 
 class SourceBar extends StatelessWidget {
@@ -46,13 +47,13 @@ class SourceBar extends StatelessWidget {
     );
     return switch (form) {
       FormFactor.phone => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 12, 4),
+        padding: const EdgeInsets.fromLTRB(16, 10, 12, 4),
         child: Row(
           children: [
-            const YumiLogo(size: 42),
+            const YumiLogo(size: 40),
             const SizedBox(width: 10),
             const Expanded(
-              child: YumiWordmark(size: 20, tagline: false),
+              child: YumiWordmark(size: 22, tagline: true),
             ),
             ...leading,
             const SizedBox(width: 4),
@@ -120,38 +121,47 @@ class _SourcePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return Builder(
-      builder: (anchor) => Material(
-        color: colors.primaryContainer,
-        shape: const StadiumBorder(),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => onTap(anchor),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.eco_rounded,
-                  size: 16,
-                  color: colors.onPrimaryContainer,
-                ),
-                const SizedBox(width: 5),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 96),
-                  child: Text(
-                    source,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w800,
-                      color: colors.onPrimaryContainer,
+    return PressableScale(
+      haptic: true,
+      child: Builder(
+        builder: (anchor) => Material(
+          color: colors.primaryContainer,
+          shape: StadiumBorder(
+            side: BorderSide(
+              color: colors.tertiary.withValues(alpha: 0.32),
+              width: 1.2,
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => onTap(anchor),
+            splashColor: colors.onPrimaryContainer.withValues(alpha: 0.08),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.eco_rounded,
+                    size: 16,
+                    color: colors.tertiary,
+                  ),
+                  const SizedBox(width: 5),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 96),
+                    child: Text(
+                      source,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                        color: colors.onPrimaryContainer,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

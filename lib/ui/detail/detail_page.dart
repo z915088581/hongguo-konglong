@@ -704,7 +704,9 @@ class _DetailPageState extends State<DetailPage> {
         children: [
           DockedPlaybackBar(store: widget.store),
           Material(
-            color: Theme.of(context).colorScheme.surfaceContainerLow,
+            color: Theme.of(context).brightness == Brightness.dark
+                ? Theme.of(context).colorScheme.surfaceContainer
+                : Yumi.pearl.withValues(alpha: 0.94),
             child: SafeArea(
               top: false,
               child: Padding(
@@ -985,12 +987,18 @@ class _DetailPageState extends State<DetailPage> {
   Widget _cover(Drama drama, _Metrics m) {
     final colors = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
-    return DecoratedBox(
+    final inner = math.max(m.cover.width - 8, 0.0);
+    final innerH = math.max(m.cover.height - 8, 0.0);
+    return Container(
+      width: m.cover.width,
+      height: m.cover.height,
+      padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(m.coverRadius),
+        color: dark ? const Color(0xFF1E2C23) : Yumi.pearl,
+        borderRadius: BorderRadius.circular(m.coverRadius + 4),
         border: Border.all(
-          color: dark ? colors.outline : Yumi.ink,
-          width: 1.6,
+          color: dark ? colors.outline : const Color(0xFFD9D9C7),
+          width: 1.2,
         ),
         boxShadow: dark
             ? const [
@@ -1002,15 +1010,20 @@ class _DetailPageState extends State<DetailPage> {
               ]
             : [
                 BoxShadow(
-                  color: Yumi.ink.withValues(alpha: 0.22),
-                  offset: const Offset(0, 6),
-                  blurRadius: 0,
+                  color: Yumi.moss.withValues(alpha: 0.24),
+                  offset: const Offset(0, 12),
+                  blurRadius: 24,
+                  spreadRadius: -8,
                 ),
               ],
       ),
-      child: SizedBox.fromSize(
-        size: m.cover,
-        child: DramaCover(drama: drama, radius: m.coverRadius),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(m.coverRadius),
+        child: SizedBox(
+          width: inner,
+          height: innerH,
+          child: DramaCover(drama: drama, radius: 0),
+        ),
       ),
     );
   }
@@ -1044,9 +1057,11 @@ class _DetailPageState extends State<DetailPage> {
           maxLines: 3,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
+            fontFamily: 'serif',
+            fontFamilyFallback: AppTheme.serifFontFallback,
             fontSize: m.title,
-            fontWeight: FontWeight.w800,
-            height: 1.3,
+            fontWeight: FontWeight.w700,
+            height: 1.25,
           ),
         ),
         TranslatedText(drama.title, maxLines: 3, style: sub(m.meta)),
@@ -1297,7 +1312,12 @@ class _DetailPageState extends State<DetailPage> {
             fontWeight: FontWeight.w700,
           ),
         ),
-        icon: const Icon(Icons.play_arrow_rounded),
+        icon: Icon(
+          Icons.play_arrow_rounded,
+          color: Theme.of(context).brightness == Brightness.dark
+              ? Yumi.ink
+              : Yumi.lime,
+        ),
         label: FadeSwitcher(
           child: Text(
             label,

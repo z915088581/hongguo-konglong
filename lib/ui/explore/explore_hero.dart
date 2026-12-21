@@ -145,10 +145,12 @@ class ExploreHero extends StatelessWidget {
         maxLines: lines,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
+          fontFamily: 'serif',
+          fontFamilyFallback: AppTheme.serifFontFallback,
           fontSize: size ?? metrics.title,
-          fontWeight: FontWeight.w900,
+          fontWeight: FontWeight.w700,
           height: 1.2,
-          letterSpacing: -0.4,
+          letterSpacing: -0.2,
           color: color,
         ),
       );
@@ -166,7 +168,7 @@ class ExploreHero extends StatelessWidget {
       children: [
         YumiBadge(
           label: kicker,
-          color: dark ? Yumi.mint : colors.surfaceContainer,
+          color: Yumi.lime,
           foreground: Yumi.ink,
         ),
         TranslatedText(
@@ -238,7 +240,7 @@ class ExploreHero extends StatelessWidget {
                     autofocus: television && ShellForeground.of(context),
                     onPressed: onPlay,
                     style: FilledButton.styleFrom(
-                      backgroundColor: dark ? Yumi.mint : Yumi.ink,
+                      backgroundColor: dark ? Yumi.lime : Yumi.moss,
                       foregroundColor: dark ? Yumi.ink : Yumi.paper,
                       minimumSize: buttonSize,
                       padding: EdgeInsets.fromLTRB(16 * k, 0, 22 * k, 0),
@@ -251,7 +253,7 @@ class ExploreHero extends StatelessWidget {
                     ),
                     icon: Icon(
                       Icons.play_arrow_rounded,
-                      color: dark ? Yumi.ink : Yumi.yellow,
+                      color: dark ? Yumi.ink : Yumi.lime,
                     ),
                     label: Text(action),
                   ),
@@ -292,23 +294,30 @@ class ExploreHero extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(metrics.radius),
           border: Border.all(
-            color: dark ? colors.outline : Yumi.ink,
-            width: 2,
+            color: dark ? colors.outline : const Color(0xFFD6D6C2),
+            width: 1.2,
           ),
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: dark
-                ? const [Color(0xFF23492F), Color(0xFF3B2430)]
-                : const [Color(0xFFE7F9EF), Color(0xFFFFE6EC)],
+                ? const [Color(0xFF263C2C), Color(0xFF15231B)]
+                : const [Color(0xFFFFF8EA), Color(0xFFE6EFD9), Color(0xFFDDF1E4)],
+            stops: dark ? null : const [0, 0.55, 1],
           ),
           boxShadow: dark
               ? null
               : [
                   BoxShadow(
-                    color: Yumi.ink.withValues(alpha: 0.14),
-                    offset: const Offset(0, 6),
-                    blurRadius: 0,
+                    color: Yumi.moss.withValues(alpha: 0.16),
+                    offset: const Offset(0, 16),
+                    blurRadius: 34,
+                    spreadRadius: -10,
+                  ),
+                  BoxShadow(
+                    color: Yumi.ink.withValues(alpha: 0.05),
+                    offset: const Offset(0, 2),
+                    blurRadius: 4,
                   ),
                 ],
         ),
@@ -316,11 +325,25 @@ class ExploreHero extends StatelessWidget {
         child: Stack(
           children: [
             Positioned(
+              left: -metrics.height * 0.30,
+              bottom: -metrics.height * 0.45,
+              child: IgnorePointer(
+                child: Container(
+                  width: metrics.height * 1.1,
+                  height: metrics.height * 1.1,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Yumi.lime.withValues(alpha: dark ? 0.08 : 0.32),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
               right: -metrics.height * 0.16,
               top: -metrics.height * 0.12,
               child: IgnorePointer(
                 child: Opacity(
-                  opacity: dark ? 0.10 : 0.16,
+                  opacity: dark ? 0.10 : 0.14,
                   child: YumiLogo(
                     size: metrics.height * 0.86,
                     border: false,
@@ -337,30 +360,31 @@ class ExploreHero extends StatelessWidget {
                   Transform.rotate(
                     angle: -0.025,
                     child: Container(
+                      padding: const EdgeInsets.all(4),
                       decoration: BoxDecoration(
+                        color: dark ? const Color(0xFF1E2C23) : Yumi.pearl,
                         borderRadius: BorderRadius.circular(
-                          metrics.coverRadius,
+                          metrics.coverRadius + 4,
                         ),
                         border: Border.all(
-                          color: dark ? colors.outline : Yumi.ink,
-                          width: 1.8,
+                          color: dark ? colors.outline : const Color(0xFFD9D9C7),
+                          width: 1.2,
                         ),
                         boxShadow: dark
                             ? null
                             : [
                                 BoxShadow(
-                                  color: Yumi.ink.withValues(alpha: 0.2),
-                                  offset: const Offset(2, 5),
-                                  blurRadius: 0,
+                                  color: Yumi.moss.withValues(alpha: 0.22),
+                                  offset: const Offset(0, 10),
+                                  blurRadius: 20,
+                                  spreadRadius: -8,
                                 ),
                               ],
                       ),
                       child: SizedBox.fromSize(
                         size: metrics.cover,
                         child: ClipRRect(
-                          borderRadius: BorderRadius.circular(
-                            metrics.coverRadius - 1.8,
-                          ),
+                          borderRadius: BorderRadius.circular(metrics.coverRadius),
                           child: DramaCover(
                             drama: drama,
                             radius: 0,

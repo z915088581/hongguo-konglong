@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -335,15 +336,16 @@ class CloudAccountSession extends ChangeNotifier {
       if (nick.isEmpty) nick = a['nickPub'] as String? ?? uid;
       data['nick'] = nick;
 
-      try {
-        if (!_deviceKnown(a, uid)) {
+      // 新设备指纹回写放到后台，不阻塞登录成功返回。
+      if (!_deviceKnown(a, uid)) {
+        try {
           _touchDevice(a, deviceKey());
           _bindDeviceCode(root, deviceRecoveryCode(), deviceKey(), uid);
           all[_accountKey(uid)] = a;
           root['accounts'] = all;
-          await _bucket.writeRoot(root);
-        }
-      } catch (_) {}
+          unawaited(_bucket.writeRoot(root).catchError((_) {}));
+        } catch (_) {}
+      }
 
       _persist(
         id: uid,

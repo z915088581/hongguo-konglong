@@ -112,8 +112,10 @@ class MinePage extends StatelessWidget {
             Text(
               value,
               style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w900,
+                fontFamily: 'serif',
+                fontFamilyFallback: AppTheme.serifFontFallback,
+                fontSize: 22,
+                fontWeight: FontWeight.w700,
                 height: 1.1,
                 color: colors.onSurface,
               ),
@@ -461,26 +463,34 @@ class _UserCard extends StatelessWidget {
     final subtitle = signedIn
         ? 'ID ${session!.userId ?? ''}'
         : '收藏、历史、在追跨设备同步';
+    final cardFg = dark ? Yumi.inkDark : Yumi.paper;
+    final cardMuted = cardFg.withValues(alpha: 0.72);
     return FocusRing(
       radius: 26,
       child: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(26),
-          border: Border.all(color: colors.outlineVariant, width: 1.6),
+          border: Border.all(
+            color: dark
+                ? colors.outline
+                : Yumi.lime.withValues(alpha: 0.28),
+            width: 1.2,
+          ),
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: dark
-                ? const [Color(0xFF23492F), Color(0xFF3B2430)]
-                : const [Color(0xFFE9F9F1), Color(0xFFFFE8EE)],
+                ? const [Color(0xFF2A4132), Color(0xFF15231B)]
+                : const [Color(0xFF2F5137), Color(0xFF3E6A4A)],
           ),
           boxShadow: dark
               ? null
               : [
                   BoxShadow(
-                    color: Yumi.ink.withValues(alpha: 0.08),
-                    offset: const Offset(0, 4),
-                    blurRadius: 0,
+                    color: Yumi.moss.withValues(alpha: 0.28),
+                    offset: const Offset(0, 16),
+                    blurRadius: 32,
+                    spreadRadius: -10,
                   ),
                 ],
         ),
@@ -489,6 +499,7 @@ class _UserCard extends StatelessWidget {
           type: MaterialType.transparency,
           child: InkWell(
             onTap: onTap,
+            splashColor: Yumi.lime.withValues(alpha: 0.08),
             child: Stack(
               children: [
                 Positioned(
@@ -496,7 +507,7 @@ class _UserCard extends StatelessWidget {
                   bottom: -22,
                   child: IgnorePointer(
                     child: Opacity(
-                      opacity: dark ? 0.08 : 0.11,
+                      opacity: dark ? 0.10 : 0.16,
                       child: YumiLogo(size: 118, border: false),
                     ),
                   ),
@@ -510,17 +521,25 @@ class _UserCard extends StatelessWidget {
                         width: 58,
                         height: 58,
                         decoration: BoxDecoration(
-                          color: colors.primaryContainer,
+                          color: Yumi.lime,
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: dark ? colors.outline : Yumi.ink,
-                            width: 1.6,
+                            color: Yumi.ink.withValues(alpha: 0.14),
+                            width: 1.2,
                           ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.18),
+                              offset: const Offset(0, 6),
+                              blurRadius: 14,
+                              spreadRadius: -4,
+                            ),
+                          ],
                         ),
-                        child: Icon(
+                        child: const Icon(
                           Icons.person_rounded,
                           size: 30,
-                          color: colors.onPrimaryContainer,
+                          color: Yumi.ink,
                         ),
                       ),
                       Expanded(
@@ -532,11 +551,14 @@ class _UserCard extends StatelessWidget {
                               title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 22,
-                                fontWeight: FontWeight.w900,
+                              style: TextStyle(
+                                fontFamily: 'serif',
+                                fontFamilyFallback: AppTheme.serifFontFallback,
+                                fontSize: 23,
+                                fontWeight: FontWeight.w700,
                                 height: 1.15,
-                                letterSpacing: -0.4,
+                                letterSpacing: 0.2,
+                                color: cardFg,
                               ),
                             ),
                             Row(
@@ -544,8 +566,8 @@ class _UserCard extends StatelessWidget {
                               children: [
                                 YumiBadge(
                                   label: signedIn ? tr('已登录') : tr('未登录'),
-                                  color: colors.primaryContainer,
-                                  foreground: colors.onPrimaryContainer,
+                                  color: Yumi.lime,
+                                  foreground: Yumi.ink,
                                 ),
                                 Flexible(
                                   child: Text(
@@ -555,7 +577,7 @@ class _UserCard extends StatelessWidget {
                                     style: TextStyle(
                                       fontSize: 12.5,
                                       fontWeight: FontWeight.w600,
-                                      color: colors.onSurfaceVariant,
+                                      color: cardMuted,
                                     ),
                                   ),
                                 ),
@@ -566,7 +588,7 @@ class _UserCard extends StatelessWidget {
                       ),
                       Icon(
                         Icons.chevron_right_rounded,
-                        color: colors.onSurfaceVariant,
+                        color: cardMuted,
                       ),
                     ],
                   ),
@@ -616,7 +638,7 @@ class _Entry extends StatelessWidget {
                   width: 44,
                   height: 44,
                   decoration: BoxDecoration(
-                    color: colors.primaryContainer,
+                    color: colors.secondaryContainer,
                     borderRadius: BorderRadius.circular(15),
                   ),
                   child: Icon(icon, size: 22, color: colors.primary),

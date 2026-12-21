@@ -8,6 +8,7 @@ import '../../local_store.dart';
 import '../../playback_session.dart';
 import '../app_scope.dart';
 import '../widgets/cover_image.dart';
+import '../widgets/motion/pressable.dart';
 import 'playback_page.dart';
 import 'player_surface.dart';
 
@@ -86,7 +87,9 @@ class _BarContent extends StatelessWidget {
     final text = theme.textTheme;
     final drama = session.detail.drama;
     return Material(
-      color: colors.surfaceContainerHigh,
+      color: theme.brightness == Brightness.dark
+          ? colors.surfaceContainerHigh
+          : const Color(0xFFFBF8EF).withValues(alpha: 0.94),
       child: SafeArea(
         top: false,
         bottom: bottomInset,
@@ -94,7 +97,9 @@ class _BarContent extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             _ProgressStripe(session: session),
-            InkWell(
+            PressableScale(
+              scale: 0.99,
+              child: InkWell(
               onTap: onRestore,
               child: SizedBox(
                 height: 60,
@@ -186,6 +191,7 @@ class _BarContent extends StatelessWidget {
                   ),
                 ),
               ),
+            ),
             ),
           ],
         ),

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -31,6 +32,20 @@ class AccountBucket {
 
   final SharedPreferences prefs;
 
+  static const _cacheTtl = Duration(seconds: 5);
+
+  Map<String, dynamic>? _cachedRoot;
+  DateTime? _cachedAt;
+  Future<Map<String, dynamic>>? _inflight;
+
+  static Map<String, dynamic> _copyRoot(Map<String, dynamic> root) =>
+      jsonDecode(jsonEncode(root)) as Map<String, dynamic>;
+
+  void _remember(Map<String, dynamic> root) {
+    _cachedRoot = _copyRoot(root);
+    _cachedAt = DateTime.now();
+  }
+
   String? get _postId => prefs.getString('$_guardPrefs.$_guardKeyPost');
   set _postId(String? id) {
     if (id == null) {
@@ -57,7 +72,28 @@ class AccountBucket {
 
   // ---------------------------------------------------------------- 读取
 
-  Future<Map<String, dynamic>> readRoot() async {
+  Future<Map<String, dynamic>> readRoot({bool fresh = false}) async {
+    final cached = _cachedRoot;
+    final at = _cachedAt;
+    if (!fresh &&
+        cached != null &&
+        at != null &&
+        DateTime.now().difference(at) < _cacheTtl) {
+      return _copyRoot(cached);
+    }
+    final inflight = _inflight;
+    if (inflight != null) return _copyRoot(await inflight);
+    final future = _readRootFresh();
+    _inflight = future;
+    try {
+      final root = await future;
+      return _copyRoot(root);
+    } finally {
+      if (identical(_inflight, future)) _inflight = null;
+    }
+  }
+
+  Future<Map<String, dynamic>> _readRootFresh() async {
     Map<String, dynamic>? root;
     Object? httpError;
     try {
@@ -80,6 +116,7 @@ class AccountBucket {
     if (_hasAccounts(root)) {
       _stripExtras(root);
       _saveLocalBackup(root);
+      _remember(root);
       return root;
     }
     final backup = _localBackup();
@@ -92,20 +129,50 @@ class AccountBucket {
     return root;
   }
 
+  /// 四个桶并行读取，第一个拿到有效 root 后再等一小段收尾窗口（220ms）
+  /// 即可返回，不再被慢/失效的备用桶拖住整个登录。
   Future<Map<String, dynamic>> _readParallel() async {
-    final futures = <Future<Map<String, dynamic>?>>[
-      _readMiyo().catchError((_) => null),
-      _readJson(_readUrl, 20000).catchError((_) => null),
-      _readJson(_readUrlAlt, 25000).catchError((_) => null),
-      _readJson(_readUrlAltOld, 25000).catchError((_) => null),
-    ];
-    final results = await Future.wait(futures);
-    final roots = <Map<String, dynamic>>[
-      for (final r in results)
-        if (r != null && _hasAccounts(r)) r,
-    ];
-    if (roots.isEmpty) throw Exception('cloud root empty');
+    final completer = Completer<Map<String, dynamic>>();
+    final roots = <Map<String, dynamic>>[];
+    var pending = 4;
+    Timer? settle;
 
+    void finish() {
+      settle?.cancel();
+      settle = null;
+      if (completer.isCompleted) return;
+      if (roots.isEmpty) {
+        completer.completeError(Exception('cloud root empty'));
+        return;
+      }
+      completer.complete(_pickBest(roots));
+    }
+
+    void collect(Map<String, dynamic>? root) {
+      pending--;
+      if (root != null && _hasAccounts(root)) {
+        roots.add(root);
+        settle ??= Timer(const Duration(milliseconds: 220), finish);
+      }
+      if (pending == 0) finish();
+    }
+
+    _readMiyo().then(collect, onError: (_) => collect(null));
+    _readJson(_readUrl, 6500).then(collect, onError: (_) => collect(null));
+    _readJson(_readUrlAlt, 6500).then(collect, onError: (_) => collect(null));
+    _readJson(_readUrlAltOld, 6500).then(collect, onError: (_) => collect(null));
+    Timer(const Duration(milliseconds: 9000), () {
+      if (completer.isCompleted) return;
+      if (roots.isEmpty) {
+        completer.completeError(Exception('cloud root timeout'));
+      } else {
+        finish();
+      }
+    });
+    return completer.future;
+  }
+
+  Map<String, dynamic> _pickBest(List<Map<String, dynamic>> roots) {
     Map<String, dynamic> best = roots.first;
     var bestTs = _rootUpdated(best);
     var bestCount = _accounts(best).length;
@@ -140,40 +207,29 @@ class AccountBucket {
     final feed = feedRoot['feed'];
     if (feed is! List) throw Exception('miyo feed missing');
 
-    var beforeTs = double.maxFinite;
-    for (var attempt = 0; attempt < feed.length; attempt++) {
-      String? bestImage;
-      var bestTs = -1;
-      for (final item in feed) {
-        if (item is! Map) continue;
-        if (item['uid'] != miyoUid) continue;
-        final image = item['image'] as String? ?? '';
-        if (!image.startsWith(miyoImagePrefix)) continue;
-        final ts = (item['ts'] as num? ?? 0).toInt();
-        if (ts >= beforeTs) continue;
-        if (ts > bestTs) {
-          bestTs = ts;
-          bestImage = image;
-        }
-      }
-      if (bestImage == null) break;
+    final items = <Map>[];
+    for (final item in feed) {
+      if (item is! Map || item['uid'] != miyoUid) continue;
+      final image = item['image'] as String? ?? '';
+      if (!image.startsWith(miyoImagePrefix)) continue;
+      items.add(item);
+    }
+    items.sort(
+      (a, b) => ((b['ts'] as num? ?? 0).toInt())
+          .compareTo((a['ts'] as num? ?? 0).toInt()),
+    );
+    for (final item in items) {
       try {
-        final root = _decodeMiyoImage(bestImage);
+        final root = _decodeMiyoImage(item['image'] as String);
         if (root != null && _hasAccounts(root)) return root;
       } catch (_) {}
-      beforeTs = bestTs.toDouble();
     }
     throw Exception('miyo 云备份帖不存在');
   }
 
   Future<Map<String, dynamic>?> _readJson(String url, int timeoutMs) async {
-    String raw;
-    try {
-      raw = await _httpGet('$url&t=${DateTime.now().millisecondsSinceEpoch}',
-          timeoutMs: timeoutMs);
-    } catch (_) {
-      raw = await _httpGet(url, timeoutMs: timeoutMs);
-    }
+    final raw = await _httpGet('$url&t=${DateTime.now().millisecondsSinceEpoch}',
+        timeoutMs: timeoutMs);
     final root = _extractObject(raw);
     if (root == null || !_hasAccounts(root)) {
       throw Exception('json root bad');
@@ -185,42 +241,35 @@ class AccountBucket {
 
   Future<void> writeRoot(Map<String, dynamic> root) async {
     final safe = _stripExtras(root);
-    await _mergeLatestMiyoAccounts(safe);
     _saveLocalBackup(safe);
+    _remember(safe);
 
     try {
       await _writeMiyo(safe);
-      _saveLocalBackup(safe);
       return;
     } catch (_) {}
 
+    // 主桶失败时三个备用桶并行写，谁先成功就返回。
     final writeTargets = [_readUrlAlt, _readUrl, _readUrlAltOld];
+    final body = jsonEncode(safe);
+    final completer = Completer<void>();
+    var failed = 0;
     Object? lastError;
     for (final url in writeTargets) {
-      try {
-        await _httpPutJson(url, jsonEncode(safe));
-        _saveLocalBackup(safe);
-        return;
-      } catch (error) {
-        lastError = error;
-      }
+      _httpPutJson(url, body).then(
+        (_) {
+          if (!completer.isCompleted) completer.complete();
+        },
+        onError: (Object error) {
+          failed++;
+          lastError = error;
+          if (failed == writeTargets.length && !completer.isCompleted) {
+            completer.completeError(lastError!);
+          }
+        },
+      );
     }
-    throw lastError ?? Exception('cloud write failed');
-  }
-
-  Future<void> _mergeLatestMiyoAccounts(Map<String, dynamic> root) async {
-    try {
-      final latest = await _readMiyo();
-      if (latest == null || !_hasAccounts(latest)) return;
-      final dst = _accounts(root);
-      final src = _accounts(latest);
-      for (final entry in src.entries) {
-        dst.putIfAbsent(entry.key, () => entry.value);
-      }
-      _mergeMissing(root, latest, 'phones');
-      _mergeMissing(root, latest, 'deviceCodes');
-      root['accounts'] = dst;
-    } catch (_) {}
+    await completer.future;
   }
 
   Future<void> _writeMiyo(Map<String, dynamic> root) async {
@@ -235,6 +284,7 @@ class AccountBucket {
       'image': image,
       'emoji': '',
     });
+    final previousId = _postId;
     final resp = await _httpPostJson(miyoWriteUrl, body);
     String? newId;
     try {
@@ -246,12 +296,14 @@ class AccountBucket {
     } catch (_) {}
     if (newId != null && newId.isNotEmpty) _postId = newId;
 
+    // 清旧帖不阻塞登录/保存返回。
     if (!_swept) {
-      await _deleteOldMiyoPosts(newId);
       _swept = true;
-    } else {
-      final oldId = _postId;
-      if (oldId != null && oldId != newId) await _deleteOldPost(oldId);
+      if (newId != null && newId.isNotEmpty) {
+        unawaited(_deleteOldMiyoPosts(newId));
+      }
+    } else if (previousId != null && previousId != newId) {
+      unawaited(_deleteOldPost(previousId));
     }
   }
 
@@ -366,40 +418,39 @@ class AccountBucket {
     }
   }
 
-  Future<String> _httpGet(String url, {int timeoutMs = 20000}) async {
-    Object? last;
-    for (var i = 0; i < 2; i++) {
-      try {
-        final client = HttpClient();
-        try {
-          final req = await client.getUrl(Uri.parse(url));
-          req.headers.set(HttpHeaders.acceptHeader, 'application/json');
-          final resp = await req.close().timeout(Duration(milliseconds: timeoutMs));
-          final body = await resp.transform(utf8.decoder).join();
-          if (resp.statusCode >= 400) {
-            throw HttpException('HTTP ${resp.statusCode}');
-          }
-          return body;
-        } finally {
-          client.close(force: true);
-        }
-      } catch (error) {
-        last = error;
-        if (i == 0) await Future.delayed(const Duration(milliseconds: 400));
+  Future<String> _httpGet(String url, {int timeoutMs = 6500}) async {
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 4);
+    try {
+      final req = await client.getUrl(Uri.parse(url));
+      req.headers.set(HttpHeaders.acceptHeader, 'application/json');
+      final resp = await req.close().timeout(Duration(milliseconds: timeoutMs));
+      final body = await resp
+          .transform(utf8.decoder)
+          .join()
+          .timeout(Duration(milliseconds: timeoutMs));
+      if (resp.statusCode >= 400) {
+        throw HttpException('HTTP ${resp.statusCode}');
       }
+      return body;
+    } finally {
+      client.close(force: true);
     }
-    throw last ?? Exception('cloud get failed');
   }
 
   Future<String> _httpPostJson(String url, String body,
-      {int timeoutMs = 30000}) async {
-    final client = HttpClient();
+      {int timeoutMs = 15000}) async {
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 4);
     try {
       final req = await client.postUrl(Uri.parse(url));
       req.headers.contentType = ContentType.json;
       req.write(body);
       final resp = await req.close().timeout(Duration(milliseconds: timeoutMs));
-      final text = await resp.transform(utf8.decoder).join();
+      final text = await resp
+          .transform(utf8.decoder)
+          .join()
+          .timeout(Duration(milliseconds: timeoutMs));
       if (resp.statusCode >= 400) throw HttpException('HTTP ${resp.statusCode}');
       return text;
     } finally {
@@ -408,25 +459,27 @@ class AccountBucket {
   }
 
   Future<String> _httpPutJson(String url, String body,
-      {int timeoutMs = 90000}) async {
+      {int timeoutMs = 15000}) async {
     Object? last;
-    for (var i = 0; i < 3; i++) {
+    for (var i = 0; i < 2; i++) {
+      final client = HttpClient()
+        ..connectionTimeout = const Duration(seconds: 4);
       try {
-        final client = HttpClient();
-        try {
-          final req = await client.putUrl(Uri.parse(url));
-          req.headers.contentType = ContentType.json;
-          req.write(body);
-          final resp = await req.close().timeout(Duration(milliseconds: timeoutMs));
-          final text = await resp.transform(utf8.decoder).join();
-          if (resp.statusCode >= 400) throw HttpException('HTTP ${resp.statusCode}');
-          return text;
-        } finally {
-          client.close(force: true);
-        }
+        final req = await client.putUrl(Uri.parse(url));
+        req.headers.contentType = ContentType.json;
+        req.write(body);
+        final resp = await req.close().timeout(Duration(milliseconds: timeoutMs));
+        final text = await resp
+            .transform(utf8.decoder)
+            .join()
+            .timeout(Duration(milliseconds: timeoutMs));
+        if (resp.statusCode >= 400) throw HttpException('HTTP ${resp.statusCode}');
+        return text;
       } catch (error) {
         last = error;
-        if (i < 2) await Future.delayed(Duration(milliseconds: 500 * (i + 1)));
+        if (i == 0) await Future.delayed(const Duration(milliseconds: 300));
+      } finally {
+        client.close(force: true);
       }
     }
     throw last ?? Exception('cloud put failed');

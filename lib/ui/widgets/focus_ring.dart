@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import '../app_scope.dart';
+import 'motion/pressable.dart';
 
 bool focusVisible(bool focused) =>
     focused &&
@@ -509,7 +510,11 @@ class _FocusRingState extends State<FocusRing> {
       visible: visible,
       radius: widget.radius,
       offset: widget.offset,
-      child: widget.child,
+      child: PressableScale(
+        enabled: !television,
+        scale: 0.955,
+        child: widget.child,
+      ),
     );
     if (television) {
       child = AnimatedScale(
