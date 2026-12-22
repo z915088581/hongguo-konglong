@@ -366,6 +366,12 @@ class _AccountPageState extends State<AccountPage> {
                   ? '尚未同步'
                   : '上次同步 ${lastSync.toLocal().toString().substring(0, 16)}',
         ),
+        if (!session.hasPassword)
+          const _InfoRow(
+            icon: Icons.lock_reset_rounded,
+            label: '同步凭据',
+            value: '请退出后重新登录一次，以恢复云端同步',
+          ),
         if (sync?.lastError case final err?)
           _InfoRow(icon: Icons.error_outline, label: '最近错误', value: err),
         if ((session.phone?.isEmpty ?? true))

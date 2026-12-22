@@ -14,6 +14,7 @@ const _packageName = 'com.yumi.nix';
 const _prefUser = 'yumi_account.user';
 const _prefNick = 'yumi_account.nick';
 const _prefPhone = 'yumi_account.phone';
+const _prefPwd = 'yumi_account.pwd';
 const _prefDeviceId = 'yumi_device.id';
 
 const statusOk = 'ok';
@@ -825,6 +826,7 @@ class CloudAccountSession extends ChangeNotifier {
   }
 
   String? get password => _password;
+  bool get hasPassword => _password != null && _password!.isNotEmpty;
 
   void _persist({
     required String id,
@@ -839,10 +841,13 @@ class CloudAccountSession extends ChangeNotifier {
     prefs.setString(_prefUser, id);
     prefs.setString(_prefNick, nick);
     prefs.setString(_prefPhone, phone);
+    if (password != null && password.isNotEmpty) {
+      prefs.setString(_prefPwd, password);
+    }
     notifyListeners();
   }
 
-  /// 退出登录：清除会话与内存密码，云端快照保留。
+  /// 退出登录：清除会话与本机口令缓存，云端快照保留。
   void logout() {
     _userId = null;
     _nick = null;
@@ -851,6 +856,7 @@ class CloudAccountSession extends ChangeNotifier {
     prefs.remove(_prefUser);
     prefs.remove(_prefNick);
     prefs.remove(_prefPhone);
+    prefs.remove(_prefPwd);
     notifyListeners();
   }
 
@@ -861,7 +867,8 @@ class CloudAccountSession extends ChangeNotifier {
     _userId = id;
     _nick = prefs.getString(_prefNick);
     _phone = prefs.getString(_prefPhone);
-    _password = null;
+    // 恢复登录态后仍需要口令解密/加密云端快照，否则重启后每次同步都会失败。
+    _password = prefs.getString(_prefPwd);
   }
 
   static String _phoneOf(Map<String, dynamic> a) => a['phone'] as String? ?? '';

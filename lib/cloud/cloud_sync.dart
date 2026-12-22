@@ -16,7 +16,7 @@ class CloudSyncController extends ChangeNotifier {
     this.session, {
     this.startDelay = const Duration(seconds: 2),
     this.debounceDelay = const Duration(seconds: 8),
-    this.progressDelay = const Duration(minutes: 5),
+    this.progressDelay = const Duration(seconds: 15),
     this.resumeCooldown = const Duration(seconds: 60),
   }) {
     store.addListener(_onStoreChanged);
@@ -33,6 +33,7 @@ class CloudSyncController extends ChangeNotifier {
 
   bool _syncing = false;
   bool _dirty = false;
+  int _changeVersion = 0;
   bool _disposed = false;
   int _knownEpoch = 0;
   Timer? _timer;
@@ -67,6 +68,7 @@ class CloudSyncController extends ChangeNotifier {
   void _onSyncDataChanged(SyncChange change) {
     if (_disposed) return;
     _dirty = true;
+    _changeVersion++;
     if (!_canAutoSync) return;
     if (change == SyncChange.edit) {
       _schedule(debounceDelay);
@@ -95,11 +97,13 @@ class CloudSyncController extends ChangeNotifier {
   }
 
   void onResumed() {
-    if (!_canAutoSync || _progressTimer != null) return;
+    if (!_canAutoSync) return;
     final last = _lastSyncAt;
     if (_dirty ||
         last == null ||
         DateTime.now().difference(last) >= resumeCooldown) {
+      _progressTimer?.cancel();
+      _progressTimer = null;
       unawaited(_autoSync());
     }
   }
@@ -163,14 +167,19 @@ class CloudSyncController extends ChangeNotifier {
   Future<void> _sync() async {
     if (!session.signedIn) return;
     if (store.locked) return;
+    final pwd = session.password ?? '';
+    if (pwd.isEmpty) {
+      throw StateError('登录状态已过期，请退出云账号后重新登录以恢复同步');
+    }
     final epoch = store.profileEpoch;
+    final versionAtStart = _changeVersion;
 
     final local = await store.exportSyncSnapshot();
     if (epoch != store.profileEpoch) return;
 
     AccountResult? remoteRes;
     try {
-      remoteRes = await session.pull(session.userId!, session.password ?? '');
+      remoteRes = await session.pull(session.userId!, pwd);
     } catch (error) {
       DiaryService.add('[云同步] 拉取云端失败：$error');
       rethrow;
@@ -189,17 +198,22 @@ class CloudSyncController extends ChangeNotifier {
         : SyncSnapshot.decode(jsonEncode(remoteRes.snapshot));
     final merged = mergeSyncSnapshots(local, remote);
 
+    // remoteChanged = 远端与合并结果不同 → 需要上传；
+    // localChanged = 本机与合并结果不同 → 需要应用到本机。
     var uploaded = false;
-    if (merged.localChanged) {
+    if (merged.remoteChanged) {
       final payload = jsonDecode(merged.merged.encode()) as Map<String, dynamic>;
       payload['id'] = session.userId;
       payload['nick'] = session.nick ?? '';
-      await session.saveSnapshot(payload);
+      final saved = await session.saveSnapshot(payload);
+      if (!saved.isOk) {
+        throw StateError(saved.message.isEmpty ? '上传云端失败' : saved.message);
+      }
       uploaded = true;
     }
 
     var downloaded = false;
-    if (merged.remoteChanged) {
+    if (merged.localChanged) {
       downloaded = await store.applySyncSnapshot(
         merged.merged,
         epoch: epoch,
@@ -207,11 +221,17 @@ class CloudSyncController extends ChangeNotifier {
       );
     }
 
-    _dirty = false;
-    _cancelTimers();
     _lastSyncAt = DateTime.now();
+    if (_changeVersion == versionAtStart) {
+      _dirty = false;
+      _cancelTimers();
+    } else {
+      // 同步期间本机又产生了新记录，保留脏标记并安排下一轮。
+      _dirty = true;
+      if (_canAutoSync) _schedule(debounceDelay);
+    }
     DiaryService.add(
-      '[云同步] 完成（拉取：$downloaded，上传：$uploaded）',
+      '[云同步] 完成（下载到本机：$downloaded，上传云端：$uploaded）',
     );
   }
 
