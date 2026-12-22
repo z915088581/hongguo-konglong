@@ -231,7 +231,7 @@ class CloudAccountSession extends ChangeNotifier {
     var id = '${DateTime.now().millisecondsSinceEpoch}';
     id = id.substring(max(0, id.length - 8));
     while (all.containsKey(_accountKey(id))) {
-      id = '${int.parse(id) + 1}';
+      id = (int.parse(id) + 1).toString().padLeft(8, '0');
       if (id.length > 8) id = id.substring(id.length - 8);
     }
     return id;
@@ -305,6 +305,11 @@ class CloudAccountSession extends ChangeNotifier {
         r.message = '请输入昵称';
         return r;
       }
+      if (pwd.length < 4) {
+        r.status = statusNetwork;
+        r.message = '密码至少 4 位';
+        return r;
+      }
       final root = await _bucket.readRoot();
       final all = _accounts(root);
       final id = _newId(all);
@@ -334,7 +339,7 @@ class CloudAccountSession extends ChangeNotifier {
       r.id = id;
       r.nick = n;
       r.snapshot = snap;
-      r.message = '云账号已创建，ID $id';
+      r.message = '注册成功，已随机发放 ID $id';
     } catch (e) {
       r.status = statusNetwork;
       r.message = _err(e);

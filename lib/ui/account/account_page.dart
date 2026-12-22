@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../cloud/account_session.dart';
 import '../../cloud/cloud_accounts.dart';
@@ -77,16 +78,10 @@ class _AccountPageState extends State<AccountPage> {
             _setMessage('密码至少 4 位');
             return;
           }
-          if (_password.text != _confirm.text) {
-            _setMessage('两次输入的密码不一致');
-            return;
-          }
           final snap = await _localSnapshot();
           final res = await session.register(nick, _password.text, snap);
-          if (res.isOk && _phone.text.trim().isNotEmpty) {
-            await session.bindPhone(_phone.text.trim());
-          }
           _finish(res);
+          if (res.isOk && mounted) await _showRegisteredDialog(res);
         case _Mode.recover:
           final id = _account.text.trim();
           if (_password.text.length < 4) {
@@ -121,6 +116,158 @@ class _AccountPageState extends State<AccountPage> {
     }
   }
 
+  Future<void> _showRegisteredDialog(AccountResult res) async {
+    final id = res.id;
+    final colors = Theme.of(context).colorScheme;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+        titlePadding: const EdgeInsets.fromLTRB(24, 22, 24, 0),
+        contentPadding: const EdgeInsets.fromLTRB(24, 14, 24, 6),
+        title: const Row(
+          spacing: 10,
+          children: [
+            Icon(Icons.verified_rounded, size: 26),
+            Expanded(
+              child: Text(
+                '注册成功',
+                style: TextStyle(fontWeight: FontWeight.w800),
+              ),
+            ),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              '${res.nick}，欢迎使用 YUMI短剧',
+              style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.fromLTRB(14, 14, 10, 14),
+              decoration: BoxDecoration(
+                color: colors.primaryContainer.withValues(alpha: 0.55),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: colors.outlineVariant),
+              ),
+              child: Column(
+                children: [
+                  Text(
+                    '随机发放的账号 ID',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      SelectableText(
+                        id,
+                        style: const TextStyle(
+                          fontSize: 30,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 2.5,
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: '复制 ID',
+                        icon: const Icon(Icons.copy_rounded, size: 20),
+                        onPressed: () async {
+                          await Clipboard.setData(ClipboardData(text: id));
+                          if (dialogContext.mounted) {
+                            ScaffoldMessenger.of(dialogContext).showSnackBar(
+                              const SnackBar(content: Text('账号 ID 已复制')),
+                            );
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              '无需绑定手机号。请妥善保存 ID 和密码，用于登录其他设备或找回账号。',
+              style: TextStyle(
+                fontSize: 12.5,
+                height: 1.45,
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('开始使用'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showBindPhoneDialog() async {
+    _phone.clear();
+    final submitted = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+        title: const Text('绑定手机号（选填）'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              '不绑定不影响使用；绑定后可用手机号登录。',
+              style: TextStyle(
+                fontSize: 13,
+                color: Theme.of(dialogContext).colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 12),
+            _field(
+              controller: _phone,
+              label: '手机号',
+              icon: Icons.phone_outlined,
+              hint: '11 位手机号',
+              keyboardType: TextInputType.phone,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(_phone.text.trim()),
+            child: const Text('绑定'),
+          ),
+        ],
+      ),
+    );
+    if (submitted == null || !mounted) return;
+    if (submitted.isEmpty) {
+      _setMessage('请输入 11 位手机号');
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      final res = await session.bindPhone(submitted);
+      if (!mounted) return;
+      _setMessage(res.message, ok: res.isOk);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _logout() async {
     session.logout();
     _account.clear();
@@ -143,7 +290,7 @@ class _AccountPageState extends State<AccountPage> {
           children: [
             PageHeader(
               title: signedIn ? '云账号' : '登录云账号',
-              subtitle: signedIn ? '记录跨设备同步' : '注册 / 登录 / 找回密码',
+              subtitle: signedIn ? '记录跨设备同步' : '昵称注册 · 自动发放 ID · 云同步',
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
@@ -199,34 +346,54 @@ class _AccountPageState extends State<AccountPage> {
             icon: Icons.badge_outlined,
             hint: '给自己起个名字',
           ),
-        _field(
-          controller: _account,
-          label: _mode == _Mode.recover ? '账号 ID' : '8 位 ID / 手机号',
-          icon: Icons.person_outline,
-          hint: _mode == _Mode.recover ? '注册时生成的 8 位数字 ID' : '8 位云账号 ID 或 11 位手机号',
-        ),
+        if (_mode != _Mode.register)
+          _field(
+            controller: _account,
+            label: _mode == _Mode.recover ? '账号 ID' : '8 位 ID / 手机号',
+            icon: Icons.person_outline,
+            hint: _mode == _Mode.recover ? '注册时生成的 8 位数字 ID' : '8 位云账号 ID 或 11 位手机号',
+          ),
         _field(
           controller: _password,
           label: _mode == _Mode.recover ? '新密码' : '密码',
           icon: Icons.lock_outline,
-          hint: '至少 4 位',
+          hint: _mode == _Mode.register ? '至少 4 位，用于登录和同步加密' : '至少 4 位',
           obscure: true,
         ),
-        if (_mode != _Mode.login)
+        if (_mode == _Mode.recover)
           _field(
             controller: _confirm,
-            label: '确认密码',
+            label: '确认新密码',
             icon: Icons.lock_outline,
-            hint: '再次输入密码',
+            hint: '再次输入新密码',
             obscure: true,
           ),
         if (_mode == _Mode.register)
-          _field(
-            controller: _phone,
-            label: '绑定手机号（选填）',
-            icon: Icons.phone_outlined,
-            hint: '11 位手机号，可用于手机号登录',
-            keyboardType: TextInputType.phone,
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+            decoration: BoxDecoration(
+              color: colors.primaryContainer.withValues(alpha: 0.55),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: colors.outlineVariant),
+            ),
+            child: Row(
+              spacing: 8,
+              children: [
+                Icon(Icons.auto_awesome_rounded,
+                    size: 18, color: colors.primary),
+                Expanded(
+                  child: Text(
+                    '无需绑定手机号，填写昵称即可注册，系统自动发放 8 位随机 ID',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      height: 1.4,
+                      fontWeight: FontWeight.w600,
+                      color: colors.onPrimaryContainer,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         if (_message case final msg?)
           Container(
@@ -285,7 +452,7 @@ class _AccountPageState extends State<AccountPage> {
                     _mode == _Mode.login
                         ? '立即登录'
                         : _Mode.register == _mode
-                            ? '注册并登录'
+                            ? '立即注册'
                             : '重置密码',
                     style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
@@ -375,33 +542,13 @@ class _AccountPageState extends State<AccountPage> {
         if (sync?.lastError case final err?)
           _InfoRow(icon: Icons.error_outline, label: '最近错误', value: err),
         if ((session.phone?.isEmpty ?? true))
-          Builder(
-            builder: (context) {
-              final controller = _phone;
-              return Row(
-                spacing: 10,
-                children: [
-                  Expanded(
-                    child: _field(
-                      controller: controller,
-                      label: '绑定手机号',
-                      icon: Icons.phone_outlined,
-                      hint: '11 位手机号',
-                      keyboardType: TextInputType.phone,
-                    ),
-                  ),
-                  FilledButton(
-                    onPressed: _busy
-                        ? null
-                        : () async {
-                            final res = await session.bindPhone(controller.text.trim());
-                            _setMessage(res.message, ok: res.isOk);
-                          },
-                    child: const Text('绑定'),
-                  ),
-                ],
-              );
-            },
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: _busy ? null : _showBindPhoneDialog,
+              icon: const Icon(Icons.phone_iphone_rounded, size: 18),
+              label: const Text('绑定手机号（选填）'),
+            ),
           ),
         Row(
           spacing: 12,
