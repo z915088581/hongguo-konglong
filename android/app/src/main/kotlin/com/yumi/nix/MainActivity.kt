@@ -640,10 +640,76 @@ class MainActivity : FlutterActivity() {
                                 }.start()
                             }
                         }
+                        "canInstallPackages" -> result.success(canInstallPackages())
+                        "openInstallPermissionSettings" -> {
+                            try {
+                                openInstallPermissionSettings()
+                                result.success(true)
+                            } catch (e: Exception) {
+                                result.error("open_settings_failed", "无法打开安装授权设置：${e.message}", null)
+                            }
+                        }
+                        "installApk" -> {
+                            val path = call.argument<String>("path")
+                            if (path.isNullOrEmpty()) {
+                                result.error("invalid_path", "安装包路径为空", null)
+                            } else {
+                                try {
+                                    installApk(path)
+                                    result.success(true)
+                                } catch (e: Exception) {
+                                    result.error("install_failed", "无法调起安装器：${e.message}", null)
+                                }
+                            }
+                        }
                         else -> result.notImplemented()
                     }
                 }
             }
+    }
+
+    private fun canInstallPackages(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+            packageManager.canRequestPackageInstalls()
+
+    private fun openInstallPermissionSettings() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val direct = Intent(
+                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.parse("package:$packageName")
+            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            try {
+                startActivity(direct)
+                return
+            } catch (_: Exception) {
+                startActivity(
+                    Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+                return
+            }
+        }
+        startActivity(
+            Intent(Settings.ACTION_SECURITY_SETTINGS)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+    }
+
+    private fun installApk(path: String) {
+        val file = File(path)
+        if (!file.isFile || file.length() <= 0L) throw IOException("安装包不存在或已损坏")
+        if (!canInstallPackages()) throw SecurityException("请先允许安装未知应用")
+        val uri = androidx.core.content.FileProvider.getUriForFile(
+            this,
+            "$packageName.fileprovider",
+            file
+        )
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            clipData = android.content.ClipData.newRawUri("apk", uri)
+        }
+        startActivity(intent)
     }
 
     private fun exportVideo(source: File, folder: String, name: String) {

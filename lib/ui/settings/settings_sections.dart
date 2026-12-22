@@ -19,6 +19,7 @@ import '../../source_modules.dart';
 import '../../window_on_top.dart';
 import '../app_scope.dart';
 import '../player/danmaku_settings.dart';
+import '../update_prompt.dart';
 import '../users/users_view.dart';
 import '../widgets/focus_ring.dart';
 import '../widgets/form_text_field.dart';
@@ -800,9 +801,103 @@ class SettingsSection extends StatelessWidget {
           ),
         ],
       ),
+      SettingsCard(
+        children: [
+          const _AppUpdateTile(),
+          SwitchTile(
+            title: tr('启动时自动检测更新'),
+            subtitle: tr('发现新版本时在应用内高速下载并授权安装'),
+            value: store.checkUpdates,
+            onChanged: (value) =>
+                saveSetting(context, () => store.setCheckUpdates(value)),
+          ),
+        ],
+      ),
     ];
   }
+}
 
+class _AppUpdateTile extends StatelessWidget {
+  const _AppUpdateTile();
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: appUpdateManager,
+    builder: (context, _) {
+      final manager = appUpdateManager;
+      final status = manager.status;
+      final percent = (manager.progress * 100)
+          .clamp(0, 100)
+          .toStringAsFixed(0);
+      final speedMb = manager.speedBps / (1024 * 1024);
+      String subtitle;
+      Widget? trailing;
+      switch (status) {
+        case AppUpdateStatus.checking:
+          subtitle = tr('正在检测更新…');
+          trailing = const SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          );
+        case AppUpdateStatus.downloading:
+          subtitle = speedMb > 0.05
+              ? tr('正在下载 {0}% · {1} MB/s', [
+                  percent,
+                  speedMb.toStringAsFixed(1),
+                ])
+              : tr('正在下载 {0}% · 选择高速节点…', [percent]);
+          trailing = const SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          );
+        case AppUpdateStatus.verifying:
+          subtitle = tr('正在校验安装包…');
+          trailing = const SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          );
+        case AppUpdateStatus.ready:
+          subtitle = tr('安装包已就绪，点击立即安装');
+          trailing = Icon(
+            Icons.install_mobile_rounded,
+            color: Theme.of(context).colorScheme.primary,
+          );
+        case AppUpdateStatus.installing:
+          subtitle = tr('正在调起系统安装器…');
+          trailing = const SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          );
+        case AppUpdateStatus.available:
+          subtitle = tr('发现新版本 {0}，点击下载', [
+            manager.update?.version ?? '',
+          ]);
+          trailing = Icon(
+            Icons.new_releases_outlined,
+            color: Theme.of(context).colorScheme.primary,
+          );
+        case AppUpdateStatus.upToDate:
+          subtitle = tr('已是最新版本');
+        case AppUpdateStatus.error:
+          subtitle = manager.errorMessage.isEmpty
+              ? tr('更新失败，点击重试')
+              : manager.errorMessage;
+        case AppUpdateStatus.idle:
+          subtitle = tr('从云端检测新版本，支持高速下载与授权安装');
+      }
+      return SettingsTile(
+        title: tr('检测更新'),
+        subtitle: subtitle,
+        icon: Icons.system_update_rounded,
+        trailing: trailing,
+        onTap: () => checkUpdateManually(context),
+      );
+    },
+  );
 }
 
 class _BackupCard extends StatefulWidget {
