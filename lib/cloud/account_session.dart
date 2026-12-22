@@ -432,7 +432,7 @@ class CloudAccountSession extends ChangeNotifier {
 
   Future<void> _warmAfterCache(String uid) async {
     try {
-      final root = await _bucket.readRoot(fresh: true);
+      final root = await _bucket.readRoot(fresh: true, full: true);
       final all = _accounts(root);
       final a = _findAccount(all, uid);
       if (a == null) return;
@@ -458,7 +458,7 @@ class CloudAccountSession extends ChangeNotifier {
       if (quick != null) return quick;
     }
     try {
-      final root = await _bucket.readRoot(fresh: true);
+      final root = await _bucket.readRoot(fresh: true, full: true);
       return _tryLogin(root, raw, pwd, fromCache: false)!;
     } catch (e) {
       final r = AccountResult();
@@ -473,7 +473,7 @@ class CloudAccountSession extends ChangeNotifier {
     final r = AccountResult();
     try {
       final raw = idOrPhone.trim();
-      final root = await _bucket.readRoot(fresh: true);
+      final root = await _bucket.readRoot(fresh: true, full: true);
       final all = _accounts(root);
       String uid;
       final byPhone = RegExp(r'^\d{11}$').hasMatch(raw);
@@ -696,7 +696,7 @@ class CloudAccountSession extends ChangeNotifier {
       return r;
     }
     try {
-      final root = await _bucket.readRoot(fresh: true);
+      final root = await _bucket.readRoot(fresh: true, full: true);
       final all = _accounts(root);
       final a = _findAccount(all, uid);
       if (a == null) {

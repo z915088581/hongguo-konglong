@@ -25,7 +25,7 @@ const _readUrlAltOld = 'https://extendsclass.com/api/json-storage/bin/edacbca';
 const _guardPrefs = 'yumi_cloud_guard';
 const _guardKeyLastRoot = 'last_good_root';
 const _guardKeyPost = 'miyo_post_id';
-const _guardKeySwept = 'miyo_swept_v436';
+const _guardKeySwept = 'miyo_swept_v437';
 
 class AccountBucket {
   AccountBucket(this.prefs);
@@ -55,7 +55,7 @@ class AccountBucket {
     }
   }
 
-  bool get _swept => prefs.getBool('$_guardPrefs.$_guardKeySwept') ?? true;
+  bool get _swept => prefs.getBool('$_guardPrefs.$_guardKeySwept') ?? false;
   set _swept(bool value) =>
       prefs.setBool('$_guardPrefs.$_guardKeySwept', value);
 
@@ -94,11 +94,14 @@ class AccountBucket {
   /// 后台刷新最新 root（不阻塞调用方）。
   Future<void> warmFresh() async {
     try {
-      await readRoot(fresh: true);
+      await readRoot(fresh: true, full: true);
     } catch (_) {}
   }
 
-  Future<Map<String, dynamic>> readRoot({bool fresh = false}) async {
+  Future<Map<String, dynamic>> readRoot({
+    bool fresh = false,
+    bool full = false,
+  }) async {
     final cached = _cachedRoot;
     final at = _cachedAt;
     if (!fresh &&
@@ -108,8 +111,11 @@ class AccountBucket {
       return _copyRoot(cached);
     }
     final inflight = _inflight;
-    if (inflight != null) return _copyRoot(await inflight);
-    final future = _readRootFresh();
+    if (inflight != null) {
+      final pending = await inflight;
+      if (!full) return _copyRoot(pending);
+    }
+    final future = _readRootFresh(full: full);
     _inflight = future;
     try {
       final root = await future;
@@ -119,11 +125,11 @@ class AccountBucket {
     }
   }
 
-  Future<Map<String, dynamic>> _readRootFresh() async {
+  Future<Map<String, dynamic>> _readRootFresh({bool full = false}) async {
     Map<String, dynamic>? root;
     Object? httpError;
     try {
-      root = await _readParallel();
+      root = await _readParallel(full: full);
     } catch (error) {
       httpError = error;
     }
@@ -155,9 +161,11 @@ class AccountBucket {
     return root;
   }
 
-  /// 四个桶并行读取，第一个拿到有效 root 后再等一小段收尾窗口（220ms）
+  /// 四个桶并行读取，第一个拿到有效 root 后再等一小段收尾窗口（120ms）
   /// 即可返回，不再被慢/失效的备用桶拖住整个登录。
-  Future<Map<String, dynamic>> _readParallel() async {
+  /// [full] 为 true 时等所有桶返回并合并，用于同步/写回，避免用旧桶
+  /// 覆盖主桶里刚更新的账号与快照。
+  Future<Map<String, dynamic>> _readParallel({bool full = false}) async {
     final completer = Completer<Map<String, dynamic>>();
     final roots = <Map<String, dynamic>>[];
     var pending = 4;
@@ -178,7 +186,9 @@ class AccountBucket {
       pending--;
       if (root != null && _hasAccounts(root)) {
         roots.add(root);
-        settle ??= Timer(const Duration(milliseconds: 120), finish);
+        if (!full) {
+          settle ??= Timer(const Duration(milliseconds: 120), finish);
+        }
       }
       if (pending == 0) finish();
     }
@@ -226,6 +236,7 @@ class AccountBucket {
     return best;
   }
 
+  /// 读取全部 yumi_cloud 备份帖并合并账号，避免只取最新帖时丢掉旧帖里的账号。
   Future<Map<String, dynamic>?> _readMiyo() async {
     final raw = await _httpGet('$miyoReadUrl?t=${DateTime.now().millisecondsSinceEpoch}');
     final feedRoot = jsonDecode(raw);
@@ -244,13 +255,30 @@ class AccountBucket {
       (a, b) => ((b['ts'] as num? ?? 0).toInt())
           .compareTo((a['ts'] as num? ?? 0).toInt()),
     );
+    Map<String, dynamic>? merged;
     for (final item in items) {
       try {
         final root = _decodeMiyoImage(item['image'] as String);
-        if (root != null && _hasAccounts(root)) return root;
+        if (root == null || !_hasAccounts(root)) continue;
+        if (merged == null) {
+          merged = root;
+        } else {
+          _mergeRootInto(merged, root);
+        }
       } catch (_) {}
     }
+    if (merged != null) return merged;
     throw Exception('miyo 云备份帖不存在');
+  }
+
+  static void _mergeRootInto(Map<String, dynamic> dst, Map<String, dynamic> src) {
+    final dstAccounts = _accounts(dst);
+    for (final entry in _accounts(src).entries) {
+      dstAccounts.putIfAbsent(entry.key, () => entry.value);
+    }
+    dst['accounts'] = dstAccounts;
+    _mergeMissing(dst, src, 'phones');
+    _mergeMissing(dst, src, 'deviceCodes');
   }
 
   Future<Map<String, dynamic>?> _readJson(String url, int timeoutMs) async {
@@ -267,6 +295,16 @@ class AccountBucket {
 
   Future<void> writeRoot(Map<String, dynamic> root) async {
     final safe = _stripExtras(root);
+    // 写回前把云端（全部主桶备份帖 / 本机最近备份）里当前 root 缺失的账号
+    // 合并回来，避免慢桶晚返回时把其他账号或新注册账号覆盖丢失。
+    try {
+      final cloud = await _readMiyo();
+      if (cloud != null) _mergeRootInto(safe, _stripExtras(cloud));
+    } catch (_) {}
+    try {
+      final backup = _localBackup();
+      if (_hasAccounts(backup)) _mergeRootInto(safe, _stripExtras(backup));
+    } catch (_) {}
     _saveLocalBackup(safe);
     _remember(safe);
 
@@ -311,7 +349,16 @@ class AccountBucket {
       'emoji': '',
     });
     final previousId = _postId;
-    final resp = await _httpPostJson(miyoWriteUrl, body);
+    String resp;
+    try {
+      resp = await _httpPostJson(miyoWriteUrl, body);
+    } on HttpException catch (error) {
+      // miyo feed 有体积上限，旧备份帖堆积后新帖会返回 413 Payload Too Large。
+      // 删除全部旧备份帖腾出空间后重试一次（新 root 已合并全部账号）。
+      if (!'$error'.contains('413')) rethrow;
+      await _deleteOldMiyoPosts(null);
+      resp = await _httpPostJson(miyoWriteUrl, body);
+    }
     String? newId;
     try {
       final decoded = jsonDecode(resp);
@@ -334,7 +381,6 @@ class AccountBucket {
   }
 
   Future<void> _deleteOldMiyoPosts(String? keepId) async {
-    if (keepId == null || keepId.isEmpty) return;
     try {
       final raw = await _httpGet('$miyoReadUrl?t=${DateTime.now().millisecondsSinceEpoch}');
       final feedRoot = jsonDecode(raw);
@@ -344,7 +390,8 @@ class AccountBucket {
       for (final item in feed) {
         if (item is! Map || item['uid'] != miyoUid) continue;
         final id = item['id'] as String? ?? '';
-        if (id.isEmpty || id == keepId) continue;
+        if (id.isEmpty) continue;
+        if (keepId != null && keepId.isNotEmpty && id == keepId) continue;
         await _deleteOldPost(id);
       }
     } catch (_) {}
