@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../webdav_sync_data.dart';
 import 'account_bucket.dart';
 import 'account_crypto.dart';
 
@@ -718,9 +720,28 @@ class CloudAccountSession extends ChangeNotifier {
         r.message = '云端数据校验失败，请重新登录后再同步';
         return r;
       }
+      // 拉取与写回之间其他设备可能已更新播放进度：写回前再和云端最新
+      // 短剧快照合并一次，避免本机旧进度覆盖另一台设备的较新进度。
+      var outgoing = snapshot;
+      final remoteDrama = _unwrapDrama(existing);
+      if (remoteDrama != null) {
+        try {
+          final localSync = SyncSnapshot.decode(jsonEncode(snapshot));
+          final remoteSync = SyncSnapshot.decode(jsonEncode(remoteDrama));
+          final mergedSync = mergeSyncSnapshots(localSync, remoteSync).merged;
+          final decoded = jsonDecode(mergedSync.encode());
+          if (decoded is Map) {
+            outgoing = Map<String, dynamic>.from(decoded);
+            outgoing['id'] = uid;
+            if ((outgoing['nick'] as String? ?? '').isEmpty) {
+              outgoing['nick'] = _nick ?? '';
+            }
+          }
+        } catch (_) {}
+      }
       final merged = _packDrama(
         existing,
-        snapshot,
+        outgoing,
         uid: uid,
         nick: _nick ?? '',
       );

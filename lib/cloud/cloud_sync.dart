@@ -16,12 +16,17 @@ class CloudSyncController extends ChangeNotifier {
     this.session, {
     this.startDelay = const Duration(seconds: 2),
     this.debounceDelay = const Duration(seconds: 8),
-    this.progressDelay = const Duration(seconds: 15),
-    this.resumeCooldown = const Duration(seconds: 60),
+    this.progressDelay = const Duration(seconds: 2),
+    this.resumeCooldown = const Duration(milliseconds: 800),
+    this.pullInterval = const Duration(seconds: 15),
   }) {
     store.addListener(_onStoreChanged);
     store.addSyncListener(_onSyncDataChanged);
-    if (_canAutoSync) _schedule(startDelay);
+    session.addListener(_onSessionChanged);
+    if (_canAutoSync) {
+      _schedule(startDelay);
+      _startPolling();
+    }
   }
 
   final LocalStore store;
@@ -30,17 +35,21 @@ class CloudSyncController extends ChangeNotifier {
   final Duration debounceDelay;
   final Duration progressDelay;
   final Duration resumeCooldown;
+  final Duration pullInterval;
 
   bool _syncing = false;
   bool _dirty = false;
+  bool _foreground = true;
   int _changeVersion = 0;
   bool _disposed = false;
   int _knownEpoch = 0;
   Timer? _timer;
   Timer? _progressTimer;
+  Timer? _pollTimer;
   bool _flushPending = false;
   Future<void>? _active;
   DateTime? _lastSyncAt;
+  DateTime? _lastSyncTriggeredAt;
   String? _lastError;
 
   bool get syncing => _syncing;
@@ -61,7 +70,12 @@ class CloudSyncController extends ChangeNotifier {
     _knownEpoch = store.profileEpoch;
     _dirty = false;
     _cancelTimers();
-    if (_canAutoSync) _schedule(startDelay);
+    if (_canAutoSync) {
+      _schedule(startDelay);
+      _startPolling();
+    } else {
+      _stopPolling();
+    }
     _notify();
   }
 
@@ -96,25 +110,63 @@ class CloudSyncController extends ChangeNotifier {
     });
   }
 
+  void _onSessionChanged() {
+    if (_disposed) return;
+    if (_canAutoSync) {
+      _startPolling();
+    } else {
+      _stopPolling();
+    }
+    _notify();
+  }
+
+  void _startPolling() {
+    if (_pollTimer != null || _disposed || !_foreground || !_canAutoSync) {
+      return;
+    }
+    _pollTimer = Timer.periodic(pullInterval, (_) {
+      if (!_foreground || !_canAutoSync || _syncing) return;
+      unawaited(_autoSync());
+    });
+  }
+
+  void _stopPolling() {
+    _pollTimer?.cancel();
+    _pollTimer = null;
+  }
+
   void onResumed() {
+    _foreground = true;
     if (!_canAutoSync) return;
-    final last = _lastSyncAt;
+    _startPolling();
+    if (_syncing) {
+      _flushPending = true;
+      return;
+    }
+    final last = _lastSyncAt ?? _lastSyncTriggeredAt;
     if (_dirty ||
         last == null ||
         DateTime.now().difference(last) >= resumeCooldown) {
       _progressTimer?.cancel();
       _progressTimer = null;
+      _lastSyncTriggeredAt = DateTime.now();
       unawaited(_autoSync());
     }
   }
 
   Future<void> onPaused() async {
+    _foreground = false;
+    _stopPolling();
     if (!_canAutoSync) return;
     final epoch = store.profileEpoch;
-    await Future.microtask(store.waitForPendingWrites);
+    // 等播放器把最后一次进度写入本地，再立即补一次云端同步。
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    await store.waitForPendingWrites();
     if (!_canAutoSync || !_dirty || epoch != store.profileEpoch) return;
     _cancelTimers();
-    await _autoSync();
+    try {
+      await _autoSync();
+    } catch (_) {}
   }
 
   Future<void> syncNow() => _runExclusive(_sync);
@@ -125,6 +177,7 @@ class CloudSyncController extends ChangeNotifier {
       _flushPending = true;
       return;
     }
+    _lastSyncTriggeredAt = DateTime.now();
     try {
       await _runExclusive(_sync);
     } catch (_) {}
@@ -239,8 +292,10 @@ class CloudSyncController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _cancelTimers();
+    _stopPolling();
     store.removeListener(_onStoreChanged);
     store.removeSyncListener(_onSyncDataChanged);
+    session.removeListener(_onSessionChanged);
     super.dispose();
   }
 }

@@ -136,7 +136,7 @@ class PlaybackSession extends ChangeNotifier {
     }
     _bind();
     _saveTimer = Timer.periodic(
-      const Duration(seconds: 20),
+      const Duration(seconds: 10),
       (_) {
         if (_foreground || player.state.playing) saveProgress(quiet: true);
       },
