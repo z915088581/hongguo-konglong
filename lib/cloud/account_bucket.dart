@@ -4,12 +4,12 @@ import 'dart:io';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// YUMI 统一账号桶读写 —— Moibox 自建账号桶。
+/// YUMI 统一账号桶读写 —— Moibox 自建账号桶（Cloudflare 隧道）。
 ///
-/// 主桶：http://moibox.yokois.top:18990/api/yumi/root
+/// 主桶：https://cloud.yokois.top/api/yumi/root
 /// 所有快照本身已用密码派生的 AES 加密，桶内只放账号 ID、盐、哈希与密文。
 
-const moiboxAccountBase = 'http://moibox.yokois.top:18990';
+const moiboxAccountBase = 'https://cloud.yokois.top';
 const moiboxRootUrl = '$moiboxAccountBase/api/yumi/root';
 const moiboxHealthUrl = '$moiboxAccountBase/healthz';
 const _moiboxKey = 'ym_acct_6d2f9b71c4e8a053f1d7b2c9';
@@ -128,30 +128,41 @@ class AccountBucket {
   }
 
   Future<_BucketSnapshot> _fetchRoot() async {
-    final raw = await _httpGet(
-      '$moiboxRootUrl?t=${DateTime.now().millisecondsSinceEpoch}',
-      timeoutMs: 10000,
-    );
-    dynamic decoded;
-    try {
-      decoded = jsonDecode(raw);
-    } catch (_) {
-      throw HttpException('账号桶响应不是有效 JSON');
+    Object? lastError;
+    for (var attempt = 0; attempt < 2; attempt++) {
+      try {
+        final raw = await _httpGet(
+          '$moiboxRootUrl?t=${DateTime.now().millisecondsSinceEpoch}',
+          timeoutMs: 20000,
+        );
+        dynamic decoded;
+        try {
+          decoded = jsonDecode(raw);
+        } catch (_) {
+          throw HttpException('账号桶响应不是有效 JSON');
+        }
+        if (decoded is! Map) throw HttpException('账号桶响应格式错误');
+        if (decoded['ok'] != true) {
+          final err = decoded['error']?.toString() ?? '读取失败';
+          throw HttpException('账号桶读取失败：$err');
+        }
+        final rootRaw = decoded['root'];
+        if (rootRaw is! Map) throw HttpException('账号桶缺少 root');
+        final root = Map<String, dynamic>.from(rootRaw);
+        if (!_hasAccounts(root)) throw HttpException('云端账号桶为空');
+        _stripExtras(root);
+        final rev = (decoded['rev'] as num? ?? 0).toInt();
+        _saveLocalBackup(root);
+        _remember(root, rev);
+        return _BucketSnapshot(root, rev);
+      } catch (error) {
+        lastError = error;
+        if (attempt == 0) {
+          await Future<void>.delayed(const Duration(milliseconds: 700));
+        }
+      }
     }
-    if (decoded is! Map) throw HttpException('账号桶响应格式错误');
-    if (decoded['ok'] != true) {
-      final err = decoded['error']?.toString() ?? '读取失败';
-      throw HttpException('账号桶读取失败：$err');
-    }
-    final rootRaw = decoded['root'];
-    if (rootRaw is! Map) throw HttpException('账号桶缺少 root');
-    final root = Map<String, dynamic>.from(rootRaw);
-    if (!_hasAccounts(root)) throw HttpException('云端账号桶为空');
-    _stripExtras(root);
-    final rev = (decoded['rev'] as num? ?? 0).toInt();
-    _saveLocalBackup(root);
-    _remember(root, rev);
-    return _BucketSnapshot(root, rev);
+    throw lastError ?? HttpException('读取账号桶失败');
   }
 
   // ---------------------------------------------------------------- 写入
@@ -316,9 +327,9 @@ class AccountBucket {
     return root;
   }
 
-  Future<String> _httpGet(String url, {int timeoutMs = 10000}) async {
+  Future<String> _httpGet(String url, {int timeoutMs = 20000}) async {
     final client = HttpClient()
-      ..connectionTimeout = const Duration(seconds: 4);
+      ..connectionTimeout = const Duration(seconds: 6);
     try {
       final req = await client.getUrl(Uri.parse(url));
       req.headers.set(HttpHeaders.acceptHeader, 'application/json');
@@ -352,10 +363,10 @@ class AccountBucket {
     String url,
     String body, {
     required int rev,
-    int timeoutMs = 15000,
+    int timeoutMs = 25000,
   }) async {
     final client = HttpClient()
-      ..connectionTimeout = const Duration(seconds: 4);
+      ..connectionTimeout = const Duration(seconds: 6);
     try {
       final bytes = utf8.encode(body);
       final req = await client.putUrl(Uri.parse(url));
