@@ -408,6 +408,7 @@ class CloudAccountSession extends ChangeNotifier {
       try {
         _touchDevice(a, deviceKey());
         _bindDeviceCode(root, deviceRecoveryCode(), deviceKey(), uid);
+        a['updated'] = DateTime.now().millisecondsSinceEpoch;
         all[_accountKey(uid)] = a;
         root['accounts'] = all;
         unawaited(_bucket.writeRoot(root).catchError((_) {}));
@@ -439,6 +440,7 @@ class CloudAccountSession extends ChangeNotifier {
       if (!_deviceAllowed(a, deviceKey())) {
         _touchDevice(a, deviceKey());
         _bindDeviceCode(root, deviceRecoveryCode(), deviceKey(), uid);
+        a['updated'] = DateTime.now().millisecondsSinceEpoch;
         all[_accountKey(uid)] = a;
         root['accounts'] = all;
         await _bucket.writeRoot(root);
@@ -696,7 +698,7 @@ class CloudAccountSession extends ChangeNotifier {
       return r;
     }
     try {
-      final root = await _bucket.readRoot(fresh: true, full: true);
+      final root = await _bucket.readRoot(full: true);
       final all = _accounts(root);
       final a = _findAccount(all, uid);
       if (a == null) {
@@ -705,8 +707,9 @@ class CloudAccountSession extends ChangeNotifier {
         return r;
       }
       final salt = a['salt'] as String? ?? '';
+      final now = DateTime.now().millisecondsSinceEpoch;
       snapshot['id'] = uid;
-      snapshot['updated'] = DateTime.now().millisecondsSinceEpoch;
+      snapshot['updated'] = now;
       // 先解开账号现有快照，保留 YUMI Music 写入的字段，再把短剧数据放进
       // `duanju` 子键，避免整包覆盖导致音乐端数据丢失或短剧端读不懂。
       final existing = openSnapshot(a, pwd);
@@ -722,6 +725,7 @@ class CloudAccountSession extends ChangeNotifier {
         nick: _nick ?? '',
       );
       sealSnapshot(a, merged, pwd, salt);
+      a['updated'] = now;
       all[_accountKey(uid)] = a;
       root['accounts'] = all;
       await _bucket.writeRoot(root);
@@ -758,6 +762,7 @@ class CloudAccountSession extends ChangeNotifier {
       final dk = deviceKey();
       _bindDeviceCode(root, deviceRecoveryCode(), dk, uid);
       _touchDevice(a, dk);
+      a['updated'] = DateTime.now().millisecondsSinceEpoch;
       all[_accountKey(uid)] = a;
       root['accounts'] = all;
       await _bucket.writeRoot(root);
@@ -808,6 +813,7 @@ class CloudAccountSession extends ChangeNotifier {
       root['phones'] = phoneMap;
       a['phone'] = p;
       a['phoneMask'] = maskPhone(p);
+      a['updated'] = DateTime.now().millisecondsSinceEpoch;
       all[_accountKey(uid)] = a;
       root['accounts'] = all;
       await _bucket.writeRoot(root);

@@ -4,28 +4,37 @@ import 'dart:io';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// YUMI 统一账号桶读写。
+/// YUMI 统一账号桶读写 —— Moibox 自建账号桶。
 ///
-/// 主桶：Pages Worker 的 MIYO 备份帖（加密 root 藏在 1×1 SVG 注释里）；
-/// 备用：pandakit JSONBin 与 extendsclass 两个公开 JSON 桶。
+/// 主桶：http://moibox.yokois.top:18990/api/yumi/root
 /// 所有快照本身已用密码派生的 AES 加密，桶内只放账号 ID、盐、哈希与密文。
 
-const _base = 'https://splayer-music.pages.dev';
-const miyoReadUrl = '$_base/api/yumi/miyo';
-const miyoWriteUrl = '$_base/api/yumi/miyo/post';
-const miyoDeleteUrl = '$_base/api/yumi/miyo/post/delete';
-const miyoUid = 'yumi_cloud';
-const miyoImagePrefix = 'data:image/svg+xml;base64,';
-
-const _readUrl =
-    'https://jsonbin.pandakit.net/api/bins/Vgxg2HZVIFU?key=VQ08OggNIaOpxTesZgZ3JQ';
-const _readUrlAlt = 'https://json.extendsclass.com/bin/edacbca';
-const _readUrlAltOld = 'https://extendsclass.com/api/json-storage/bin/edacbca';
+const moiboxAccountBase = 'http://moibox.yokois.top:18990';
+const moiboxRootUrl = '$moiboxAccountBase/api/yumi/root';
+const moiboxHealthUrl = '$moiboxAccountBase/healthz';
+const _moiboxKey = 'ym_acct_6d2f9b71c4e8a053f1d7b2c9';
 
 const _guardPrefs = 'yumi_cloud_guard';
 const _guardKeyLastRoot = 'last_good_root';
-const _guardKeyPost = 'miyo_post_id';
-const _guardKeySwept = 'miyo_swept_v437';
+const _guardKeyRev = 'moibox_rev';
+const _guardKeyServer = 'moibox_server';
+
+class _BucketSnapshot {
+  _BucketSnapshot(this.root, this.rev);
+
+  final Map<String, dynamic> root;
+  final int rev;
+}
+
+class _BucketConflict implements Exception {
+  _BucketConflict(this.rev, this.root);
+
+  final int rev;
+  final Map<String, dynamic>? root;
+
+  @override
+  String toString() => 'BucketConflict(rev=$rev)';
+}
 
 class AccountBucket {
   AccountBucket(this.prefs);
@@ -36,28 +45,21 @@ class AccountBucket {
 
   Map<String, dynamic>? _cachedRoot;
   DateTime? _cachedAt;
+  int? _cachedRev;
   Future<Map<String, dynamic>>? _inflight;
 
   static Map<String, dynamic> _copyRoot(Map<String, dynamic> root) =>
       jsonDecode(jsonEncode(root)) as Map<String, dynamic>;
 
-  void _remember(Map<String, dynamic> root) {
+  int? _persistedRev() => prefs.getInt('$_guardPrefs.$_guardKeyRev');
+
+  void _remember(Map<String, dynamic> root, int rev) {
     _cachedRoot = _copyRoot(root);
     _cachedAt = DateTime.now();
+    _cachedRev = rev;
+    prefs.setInt('$_guardPrefs.$_guardKeyRev', rev);
+    prefs.setString('$_guardPrefs.$_guardKeyServer', moiboxAccountBase);
   }
-
-  String? get _postId => prefs.getString('$_guardPrefs.$_guardKeyPost');
-  set _postId(String? id) {
-    if (id == null) {
-      prefs.remove('$_guardPrefs.$_guardKeyPost');
-    } else {
-      prefs.setString('$_guardPrefs.$_guardKeyPost', id);
-    }
-  }
-
-  bool get _swept => prefs.getBool('$_guardPrefs.$_guardKeySwept') ?? false;
-  set _swept(bool value) =>
-      prefs.setBool('$_guardPrefs.$_guardKeySwept', value);
 
   Map<String, dynamic> _localBackup() {
     final raw = prefs.getString('$_guardPrefs.$_guardKeyLastRoot');
@@ -85,6 +87,7 @@ class AccountBucket {
       if (_hasAccounts(backup)) {
         _cachedRoot = _copyRoot(backup);
         _cachedAt = DateTime.now();
+        _cachedRev ??= _persistedRev();
         return _copyRoot(backup);
       }
     } catch (_) {}
@@ -112,10 +115,9 @@ class AccountBucket {
     }
     final inflight = _inflight;
     if (inflight != null) {
-      final pending = await inflight;
-      if (!full) return _copyRoot(pending);
+      return _copyRoot(await inflight);
     }
-    final future = _readRootFresh(full: full);
+    final future = _fetchRoot().then((snap) => snap.root);
     _inflight = future;
     try {
       final root = await future;
@@ -125,285 +127,88 @@ class AccountBucket {
     }
   }
 
-  Future<Map<String, dynamic>> _readRootFresh({bool full = false}) async {
-    Map<String, dynamic>? root;
-    Object? httpError;
-    try {
-      root = await _readParallel(full: full);
-    } catch (error) {
-      httpError = error;
-    }
-    if (root == null || !_hasAccounts(root)) {
-      final backup = _localBackup();
-      if (_hasAccounts(backup)) {
-        root = backup;
-        try {
-          await writeRoot(root);
-        } catch (_) {}
-      }
-    }
-    if (root == null) {
-      throw httpError ?? Exception('cloud read failed');
-    }
-    if (_hasAccounts(root)) {
-      _stripExtras(root);
-      _saveLocalBackup(root);
-      _remember(root);
-      return root;
-    }
-    final backup = _localBackup();
-    if (_hasAccounts(backup)) {
-      try {
-        await writeRoot(backup);
-      } catch (_) {}
-      return backup;
-    }
-    return root;
-  }
-
-  /// 四个桶并行读取，第一个拿到有效 root 后再等一小段收尾窗口（120ms）
-  /// 即可返回，不再被慢/失效的备用桶拖住整个登录。
-  /// [full] 为 true 时等所有桶返回并合并，用于同步/写回，避免用旧桶
-  /// 覆盖主桶里刚更新的账号与快照。
-  Future<Map<String, dynamic>> _readParallel({bool full = false}) async {
-    final completer = Completer<Map<String, dynamic>>();
-    final roots = <Map<String, dynamic>>[];
-    var pending = 4;
-    Timer? settle;
-
-    void finish() {
-      settle?.cancel();
-      settle = null;
-      if (completer.isCompleted) return;
-      if (roots.isEmpty) {
-        completer.completeError(Exception('cloud root empty'));
-        return;
-      }
-      completer.complete(_pickBest(roots));
-    }
-
-    void collect(Map<String, dynamic>? root) {
-      pending--;
-      if (root != null && _hasAccounts(root)) {
-        roots.add(root);
-        if (!full) {
-          settle ??= Timer(const Duration(milliseconds: 120), finish);
-        }
-      }
-      if (pending == 0) finish();
-    }
-
-    _readMiyo().then(collect, onError: (_) => collect(null));
-    _readJson(_readUrl, 6500).then(collect, onError: (_) => collect(null));
-    _readJson(_readUrlAlt, 6500).then(collect, onError: (_) => collect(null));
-    _readJson(_readUrlAltOld, 6500).then(collect, onError: (_) => collect(null));
-    Timer(const Duration(milliseconds: 9000), () {
-      if (completer.isCompleted) return;
-      if (roots.isEmpty) {
-        completer.completeError(Exception('cloud root timeout'));
-      } else {
-        finish();
-      }
-    });
-    return completer.future;
-  }
-
-  Map<String, dynamic> _pickBest(List<Map<String, dynamic>> roots) {
-    Map<String, dynamic> best = roots.first;
-    var bestTs = _rootUpdated(best);
-    var bestCount = _accounts(best).length;
-    for (final r in roots.skip(1)) {
-      final ts = _rootUpdated(r);
-      final count = _accounts(r).length;
-      if (ts > bestTs || (ts == bestTs && count > bestCount)) {
-        best = r;
-        bestTs = ts;
-        bestCount = count;
-      }
-    }
-    // 多桶不一致时，只补齐最新桶缺失的账号 / 映射，不覆盖已有内容。
-    final dstAccounts = _accounts(best);
-    for (final other in roots) {
-      if (identical(other, best)) continue;
-      final srcAccounts = _accounts(other);
-      for (final entry in srcAccounts.entries) {
-        dstAccounts.putIfAbsent(entry.key, () => entry.value);
-      }
-      _mergeMissing(best, other, 'phones');
-      _mergeMissing(best, other, 'deviceCodes');
-    }
-    best['accounts'] = dstAccounts;
-    return best;
-  }
-
-  /// 读取全部 yumi_cloud 备份帖并合并账号，避免只取最新帖时丢掉旧帖里的账号。
-  Future<Map<String, dynamic>?> _readMiyo() async {
-    final raw = await _httpGet('$miyoReadUrl?t=${DateTime.now().millisecondsSinceEpoch}');
-    final feedRoot = jsonDecode(raw);
-    if (feedRoot is! Map) throw Exception('miyo feed missing');
-    final feed = feedRoot['feed'];
-    if (feed is! List) throw Exception('miyo feed missing');
-
-    final items = <Map>[];
-    for (final item in feed) {
-      if (item is! Map || item['uid'] != miyoUid) continue;
-      final image = item['image'] as String? ?? '';
-      if (!image.startsWith(miyoImagePrefix)) continue;
-      items.add(item);
-    }
-    items.sort(
-      (a, b) => ((b['ts'] as num? ?? 0).toInt())
-          .compareTo((a['ts'] as num? ?? 0).toInt()),
+  Future<_BucketSnapshot> _fetchRoot() async {
+    final raw = await _httpGet(
+      '$moiboxRootUrl?t=${DateTime.now().millisecondsSinceEpoch}',
+      timeoutMs: 10000,
     );
-    Map<String, dynamic>? merged;
-    for (final item in items) {
-      try {
-        final root = _decodeMiyoImage(item['image'] as String);
-        if (root == null || !_hasAccounts(root)) continue;
-        if (merged == null) {
-          merged = root;
-        } else {
-          _mergeRootInto(merged, root);
-        }
-      } catch (_) {}
+    dynamic decoded;
+    try {
+      decoded = jsonDecode(raw);
+    } catch (_) {
+      throw HttpException('账号桶响应不是有效 JSON');
     }
-    if (merged != null) return merged;
-    throw Exception('miyo 云备份帖不存在');
-  }
-
-  static void _mergeRootInto(Map<String, dynamic> dst, Map<String, dynamic> src) {
-    final dstAccounts = _accounts(dst);
-    for (final entry in _accounts(src).entries) {
-      dstAccounts.putIfAbsent(entry.key, () => entry.value);
+    if (decoded is! Map) throw HttpException('账号桶响应格式错误');
+    if (decoded['ok'] != true) {
+      final err = decoded['error']?.toString() ?? '读取失败';
+      throw HttpException('账号桶读取失败：$err');
     }
-    dst['accounts'] = dstAccounts;
-    _mergeMissing(dst, src, 'phones');
-    _mergeMissing(dst, src, 'deviceCodes');
-  }
-
-  Future<Map<String, dynamic>?> _readJson(String url, int timeoutMs) async {
-    final raw = await _httpGet('$url&t=${DateTime.now().millisecondsSinceEpoch}',
-        timeoutMs: timeoutMs);
-    final root = _extractObject(raw);
-    if (root == null || !_hasAccounts(root)) {
-      throw Exception('json root bad');
-    }
-    return root;
+    final rootRaw = decoded['root'];
+    if (rootRaw is! Map) throw HttpException('账号桶缺少 root');
+    final root = Map<String, dynamic>.from(rootRaw);
+    if (!_hasAccounts(root)) throw HttpException('云端账号桶为空');
+    _stripExtras(root);
+    final rev = (decoded['rev'] as num? ?? 0).toInt();
+    _saveLocalBackup(root);
+    _remember(root, rev);
+    return _BucketSnapshot(root, rev);
   }
 
   // ---------------------------------------------------------------- 写入
 
   Future<void> writeRoot(Map<String, dynamic> root) async {
     final safe = _stripExtras(root);
-    // 写回前把云端（全部主桶备份帖 / 本机最近备份）里当前 root 缺失的账号
-    // 合并回来，避免慢桶晚返回时把其他账号或新注册账号覆盖丢失。
-    try {
-      final cloud = await _readMiyo();
-      if (cloud != null) _mergeRootInto(safe, _stripExtras(cloud));
-    } catch (_) {}
     try {
       final backup = _localBackup();
-      if (_hasAccounts(backup)) _mergeRootInto(safe, _stripExtras(backup));
-    } catch (_) {}
-    _saveLocalBackup(safe);
-    _remember(safe);
-
-    try {
-      await _writeMiyo(safe);
-      return;
+      if (_hasAccounts(backup)) {
+        _mergeRootInto(safe, _stripExtras(backup), preferIncoming: false);
+      }
     } catch (_) {}
 
-    // 主桶失败时三个备用桶并行写，谁先成功就返回。
-    final writeTargets = [_readUrlAlt, _readUrl, _readUrlAltOld];
-    final body = jsonEncode(safe);
-    final completer = Completer<void>();
-    var failed = 0;
-    Object? lastError;
-    for (final url in writeTargets) {
-      _httpPutJson(url, body).then(
-        (_) {
-          if (!completer.isCompleted) completer.complete();
-        },
-        onError: (Object error) {
-          failed++;
-          lastError = error;
-          if (failed == writeTargets.length && !completer.isCompleted) {
-            completer.completeError(lastError!);
+    var current = _copyRoot(safe);
+    var rev = _cachedRev ?? _persistedRev();
+
+    for (var attempt = 0; attempt < 3; attempt++) {
+      try {
+        if (rev == null) {
+          final fetched = await _fetchRoot();
+          _mergeRootInto(current, fetched.root, preferIncoming: true);
+          rev = fetched.rev;
+        }
+        final body = jsonEncode(current);
+        final resp = await _httpPutJson(
+          moiboxRootUrl,
+          body,
+          rev: rev,
+        );
+        var newRev = rev + 1;
+        try {
+          final decoded = jsonDecode(resp);
+          if (decoded is Map && decoded['rev'] is num) {
+            newRev = (decoded['rev'] as num).toInt();
           }
-        },
-      );
-    }
-    await completer.future;
-  }
-
-  Future<void> _writeMiyo(Map<String, dynamic> root) async {
-    final payload = base64.encode(utf8.encode(jsonEncode(root)));
-    final svg = '<svg xmlns="http://www.w3.org/2000/svg" width="1" '
-        'height="1"><!--$payload--></svg>';
-    final image = miyoImagePrefix + base64.encode(utf8.encode(svg));
-    final body = jsonEncode({
-      'uid': miyoUid,
-      'nick': 'YUMI 云同步',
-      'text': '系统云备份，请勿删除',
-      'image': image,
-      'emoji': '',
-    });
-    final previousId = _postId;
-    String resp;
-    try {
-      resp = await _httpPostJson(miyoWriteUrl, body);
-    } on HttpException catch (error) {
-      // miyo feed 有体积上限，旧备份帖堆积后新帖会返回 413 Payload Too Large。
-      // 删除全部旧备份帖腾出空间后重试一次（新 root 已合并全部账号）。
-      if (!'$error'.contains('413')) rethrow;
-      await _deleteOldMiyoPosts(null);
-      resp = await _httpPostJson(miyoWriteUrl, body);
-    }
-    String? newId;
-    try {
-      final decoded = jsonDecode(resp);
-      if (decoded is Map) {
-        final post = decoded['post'];
-        if (post is Map) newId = post['id'] as String?;
+        } catch (_) {}
+        _stripExtras(current);
+        _saveLocalBackup(current);
+        _remember(current, newRev);
+        return;
+      } on _BucketConflict catch (conflict) {
+        // 其他设备已写入新版本：以服务端最新 root 为底，合并本机改动后重试。
+        rev = conflict.rev;
+        final serverRoot = conflict.root;
+        if (serverRoot != null && _hasAccounts(serverRoot)) {
+          _stripExtras(serverRoot);
+          final merged = _mergeRootsPreferNewer(current, serverRoot);
+          current = merged;
+          _remember(merged, conflict.rev);
+        } else {
+          _cachedRev = conflict.rev;
+        }
+        if (attempt == 2) {
+          throw HttpException('账号桶版本冲突，请稍后重试');
+        }
       }
-    } catch (_) {}
-    if (newId != null && newId.isNotEmpty) _postId = newId;
-
-    // 清旧帖不阻塞登录/保存返回。
-    if (!_swept) {
-      _swept = true;
-      if (newId != null && newId.isNotEmpty) {
-        unawaited(_deleteOldMiyoPosts(newId));
-      }
-    } else if (previousId != null && previousId != newId) {
-      unawaited(_deleteOldPost(previousId));
     }
-  }
-
-  Future<void> _deleteOldMiyoPosts(String? keepId) async {
-    try {
-      final raw = await _httpGet('$miyoReadUrl?t=${DateTime.now().millisecondsSinceEpoch}');
-      final feedRoot = jsonDecode(raw);
-      if (feedRoot is! Map) return;
-      final feed = feedRoot['feed'];
-      if (feed is! List) return;
-      for (final item in feed) {
-        if (item is! Map || item['uid'] != miyoUid) continue;
-        final id = item['id'] as String? ?? '';
-        if (id.isEmpty) continue;
-        if (keepId != null && keepId.isNotEmpty && id == keepId) continue;
-        await _deleteOldPost(id);
-      }
-    } catch (_) {}
-  }
-
-  Future<void> _deleteOldPost(String oldId) async {
-    try {
-      await _httpPostJson(
-        miyoDeleteUrl,
-        jsonEncode({'uid': miyoUid, 'id': oldId}),
-      );
-    } catch (_) {}
   }
 
   // ---------------------------------------------------------------- 工具
@@ -422,32 +227,78 @@ class AccountBucket {
     return a is Map && a.isNotEmpty;
   }
 
-  static int _rootUpdated(Map<String, dynamic> root) {
-    var ts = 0;
-    final a = root['accounts'];
-    if (a is Map) {
-      for (final entry in a.entries) {
-        final v = entry.value;
-        if (v is Map) {
-          final u = (v['updated'] as num? ?? 0).toInt();
-          if (u > ts) ts = u;
-        }
-      }
-    }
-    return ts;
+  static int _accountUpdated(dynamic a) {
+    if (a is! Map) return 0;
+    final u = a['updated'];
+    return u is num ? u.toInt() : 0;
   }
 
   static void _mergeMissing(
-    Map<String, dynamic> root,
-    Map<String, dynamic> backup,
+    Map<String, dynamic> dst,
+    Map<String, dynamic> src,
     String key,
   ) {
-    final dst = root[key];
-    final src = backup[key];
-    if (dst is! Map || src is! Map) return;
-    for (final entry in src.entries) {
-      dst.putIfAbsent(entry.key, () => entry.value);
+    final srcMap = src[key];
+    if (srcMap is! Map) return;
+    var dstMap = dst[key];
+    if (dstMap is! Map) {
+      dstMap = <String, dynamic>{};
+      dst[key] = dstMap;
     }
+    for (final entry in srcMap.entries) {
+      dstMap.putIfAbsent(entry.key, () => entry.value);
+    }
+  }
+
+  /// 合并两个 root。accounts 按 [preferIncoming] 处理重复键：
+  /// - [preferIncoming] 为 true 时，同一账号比较 updated，较新者胜出，相同则保留 incoming；
+  /// - 为 false 时只补齐缺失账号，不覆盖 incoming 已有账号。
+  static void _mergeRootInto(
+    Map<String, dynamic> dst,
+    Map<String, dynamic> src, {
+    bool preferIncoming = false,
+  }) {
+    final dstAccounts = _accounts(dst);
+    final srcAccounts = _accounts(src);
+    for (final entry in srcAccounts.entries) {
+      if (!dstAccounts.containsKey(entry.key)) {
+        dstAccounts[entry.key] = entry.value;
+        continue;
+      }
+      if (preferIncoming) {
+        final dstTs = _accountUpdated(dstAccounts[entry.key]);
+        final srcTs = _accountUpdated(entry.value);
+        if (srcTs > dstTs) {
+          dstAccounts[entry.key] = entry.value;
+        }
+      }
+    }
+    dst['accounts'] = dstAccounts;
+    _mergeMissing(dst, src, 'phones');
+    _mergeMissing(dst, src, 'deviceCodes');
+  }
+
+  /// 冲突重试时的合并：服务端 root 为底，本机账号更新时间不早于服务端时保留本机。
+  static Map<String, dynamic> _mergeRootsPreferNewer(
+    Map<String, dynamic> local,
+    Map<String, dynamic> server,
+  ) {
+    final out = _copyRoot(server);
+    final outAccounts = _accounts(out);
+    for (final entry in _accounts(local).entries) {
+      final cur = outAccounts[entry.key];
+      if (cur == null) {
+        outAccounts[entry.key] = entry.value;
+      } else {
+        final localTs = _accountUpdated(entry.value);
+        final serverTs = _accountUpdated(cur);
+        if (localTs >= serverTs) outAccounts[entry.key] = entry.value;
+      }
+    }
+    out['accounts'] = outAccounts;
+    _mergeMissing(out, local, 'phones');
+    _mergeMissing(out, local, 'deviceCodes');
+    return out;
   }
 
   /// 清理旧格式明文昵称 / 收藏 / 歌单 / 头像，桶里只留密文。
@@ -465,96 +316,89 @@ class AccountBucket {
     return root;
   }
 
-  static Map<String, dynamic>? _decodeMiyoImage(String image) {
-    final svgB64 = image.substring(miyoImagePrefix.length);
-    final svg = utf8.decode(base64.decode(svgB64));
-    final start = svg.indexOf('<!--');
-    final end = svg.indexOf('-->', start + 4);
-    if (start < 0 || end < 0) throw Exception('miyo svg payload missing');
-    final payload = svg
-        .substring(start + 4, end)
-        .replaceAll('\n', '')
-        .replaceAll('\r', '')
-        .trim();
-    return _extractObject(utf8.decode(base64.decode(payload)));
-  }
-
-  static Map<String, dynamic>? _extractObject(String raw) {
-    final start = raw.indexOf('{');
-    final end = raw.lastIndexOf('}');
-    if (start < 0 || end <= start) return null;
-    try {
-      final decoded = jsonDecode(raw.substring(start, end + 1));
-      return decoded is Map ? Map<String, dynamic>.from(decoded) : null;
-    } catch (_) {
-      return null;
-    }
-  }
-
-  Future<String> _httpGet(String url, {int timeoutMs = 6500}) async {
+  Future<String> _httpGet(String url, {int timeoutMs = 10000}) async {
     final client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 4);
     try {
       final req = await client.getUrl(Uri.parse(url));
       req.headers.set(HttpHeaders.acceptHeader, 'application/json');
+      req.headers.set(HttpHeaders.cacheControlHeader, 'no-cache');
       final resp = await req.close().timeout(Duration(milliseconds: timeoutMs));
       final body = await resp
           .transform(utf8.decoder)
           .join()
           .timeout(Duration(milliseconds: timeoutMs));
       if (resp.statusCode >= 400) {
-        throw HttpException('HTTP ${resp.statusCode}');
+        String detail = '';
+        try {
+          final parsed = jsonDecode(body);
+          if (parsed is Map && parsed['error'] != null) {
+            detail = ' ${parsed['error']}';
+          }
+        } catch (_) {}
+        throw HttpException('HTTP ${resp.statusCode}$detail');
       }
       return body;
+    } on TimeoutException {
+      throw HttpException('连接 Moibox 账号桶超时');
+    } on SocketException catch (error) {
+      throw HttpException('连接 Moibox 账号桶失败：${error.message}');
     } finally {
       client.close(force: true);
     }
   }
 
-  Future<String> _httpPostJson(String url, String body,
-      {int timeoutMs = 15000}) async {
+  Future<String> _httpPutJson(
+    String url,
+    String body, {
+    required int rev,
+    int timeoutMs = 15000,
+  }) async {
     final client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 4);
     try {
-      final req = await client.postUrl(Uri.parse(url));
+      final bytes = utf8.encode(body);
+      final req = await client.putUrl(Uri.parse(url));
       req.headers.contentType = ContentType.json;
-      req.write(body);
+      req.headers.set('X-Yumi-Key', _moiboxKey);
+      req.headers.set('X-Base-Rev', '$rev');
+      req.contentLength = bytes.length;
+      req.add(bytes);
       final resp = await req.close().timeout(Duration(milliseconds: timeoutMs));
       final text = await resp
           .transform(utf8.decoder)
           .join()
           .timeout(Duration(milliseconds: timeoutMs));
-      if (resp.statusCode >= 400) throw HttpException('HTTP ${resp.statusCode}');
+      if (resp.statusCode == 409) {
+        int serverRev = 0;
+        Map<String, dynamic>? root;
+        try {
+          final parsed = jsonDecode(text);
+          if (parsed is Map) {
+            serverRev = (parsed['rev'] as num? ?? 0).toInt();
+            final r = parsed['root'];
+            if (r is Map) root = Map<String, dynamic>.from(r);
+          }
+        } catch (_) {}
+        throw _BucketConflict(serverRev, root);
+      }
+      if (resp.statusCode >= 400) {
+        String detail = '';
+        try {
+          final parsed = jsonDecode(text);
+          if (parsed is Map && parsed['error'] != null) {
+            detail = ' ${parsed['error']}';
+          }
+        } catch (_) {}
+        throw HttpException('HTTP ${resp.statusCode}$detail');
+      }
       return text;
+    } on TimeoutException {
+      throw HttpException('上传 Moibox 账号桶超时');
+    } on SocketException catch (error) {
+      throw HttpException('连接 Moibox 账号桶失败：${error.message}');
     } finally {
       client.close(force: true);
     }
-  }
-
-  Future<String> _httpPutJson(String url, String body,
-      {int timeoutMs = 15000}) async {
-    Object? last;
-    for (var i = 0; i < 2; i++) {
-      final client = HttpClient()
-        ..connectionTimeout = const Duration(seconds: 4);
-      try {
-        final req = await client.putUrl(Uri.parse(url));
-        req.headers.contentType = ContentType.json;
-        req.write(body);
-        final resp = await req.close().timeout(Duration(milliseconds: timeoutMs));
-        final text = await resp
-            .transform(utf8.decoder)
-            .join()
-            .timeout(Duration(milliseconds: timeoutMs));
-        if (resp.statusCode >= 400) throw HttpException('HTTP ${resp.statusCode}');
-        return text;
-      } catch (error) {
-        last = error;
-        if (i == 0) await Future.delayed(const Duration(milliseconds: 300));
-      } finally {
-        client.close(force: true);
-      }
-    }
-    throw last ?? Exception('cloud put failed');
   }
 }
